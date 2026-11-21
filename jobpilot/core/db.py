@@ -95,8 +95,8 @@ def clean_job_title_for_dedupe(title: str) -> str:
     return t
 
 
-def get_connection(db_path: Optional[Path] = None) -> sqlite3.Connection:
-    path = db_path or settings.db_path
+def get_connection(db_path: Optional[Any] = None) -> sqlite3.Connection:
+    path = Path(db_path) if db_path else settings.db_path
     path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(path, timeout=30.0)
     conn.row_factory = sqlite3.Row
@@ -449,6 +449,40 @@ def init_db(db_path: Optional[Path] = None):
                 added_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
         """)
+
+        # Ensure status_history.application_id is nullable for outreach tracking
+        cursor.execute("PRAGMA table_info(status_history)")
+        hist_info = cursor.fetchall()
+        app_id_col = next((c for c in hist_info if c[1] == "application_id"), None)
+        outreach_id_col = next((c for c in hist_info if c[1] == "outreach_id"), None)
+
+        if outreach_id_col is None:
+            cursor.execute("ALTER TABLE status_history ADD COLUMN outreach_id INTEGER")
+            cursor.execute("CREATE INDEX IF NOT EXISTS idx_status_history_outreach_id ON status_history(outreach_id);")
+
+        if app_id_col and app_id_col[3] == 1:  # notnull == 1
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS status_history_migration (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    outreach_id INTEGER,
+                    application_id INTEGER,
+                    from_status TEXT,
+                    to_status TEXT NOT NULL,
+                    changed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    note TEXT,
+                    FOREIGN KEY (application_id) REFERENCES applications(id) ON DELETE CASCADE,
+                    FOREIGN KEY (outreach_id) REFERENCES outreach(id) ON DELETE CASCADE
+                );
+            """)
+            cursor.execute("""
+                INSERT INTO status_history_migration (id, outreach_id, application_id, from_status, to_status, changed_at, note)
+                SELECT id, outreach_id, application_id, from_status, to_status, changed_at, note FROM status_history;
+            """)
+            cursor.execute("DROP TABLE status_history;")
+            cursor.execute("ALTER TABLE status_history_migration RENAME TO status_history;")
+            cursor.execute("CREATE INDEX IF NOT EXISTS idx_status_history_app_id ON status_history(application_id);")
+            cursor.execute("CREATE INDEX IF NOT EXISTS idx_status_history_outreach_id ON status_history(outreach_id);")
+
         conn.commit()
 
 
@@ -1064,12 +1098,15 @@ def update_outreach_status(
         cursor.execute(f"UPDATE outreach SET {', '.join(updates)} WHERE id = ?", params)
 
         # Record status history
-        hist_cols = {c[1] for c in cursor.execute("PRAGMA table_info(status_history)").fetchall()}
+        hist_rows = cursor.execute("PRAGMA table_info(status_history)").fetchall()
+        hist_cols = {c[1]: c[3] for c in hist_rows}
         if "outreach_id" in hist_cols and "application_id" in hist_cols:
+            # If application_id is NOT NULL in this DB, fall back to 0 or job_id instead of NULL
+            app_id_val = None if hist_cols["application_id"] == 0 else (row["job_id"] if row and isinstance(row["job_id"], int) else 0)
             cursor.execute("""
                 INSERT INTO status_history (outreach_id, application_id, from_status, to_status, changed_at, note)
-                VALUES (?, NULL, ?, ?, CURRENT_TIMESTAMP, ?)
-            """, (outreach_id, from_status, to_status, note))
+                VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP, ?)
+            """, (outreach_id, app_id_val, from_status, to_status, note))
         elif "outreach_id" in hist_cols:
             cursor.execute("""
                 INSERT INTO status_history (outreach_id, from_status, to_status, changed_at, note)
