@@ -1034,11 +1034,16 @@ def update_outreach_status(
     gmail_message_id: Optional[str] = None,
     db_path: Optional[Path] = None
 ):
+    from jobpilot.core.state_machine import validate_transition
+
     with get_connection(db_path) as conn:
         cursor = conn.cursor()
         cursor.execute("SELECT status, contact_email, company_id FROM outreach WHERE id = ?", (outreach_id,))
         row = cursor.fetchone()
         from_status = row["status"] if row else "unknown"
+
+        if row and row["status"]:
+            validate_transition(row["status"], to_status)
 
         updates = ["status = ?", "updated_at = CURRENT_TIMESTAMP"]
         params = [to_status]

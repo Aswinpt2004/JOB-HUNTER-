@@ -14,6 +14,10 @@ from jobpilot.core.config import settings
 from jobpilot.core.db import (
     get_connection,
     is_email_blocklisted,
+    is_recipient_in_cooldown,
+    is_company_in_cooldown_ledger,
+    create_or_get_outreach,
+    update_outreach_status,
     update_application_status,
     save_tailored_application,
     log_event,
@@ -24,6 +28,11 @@ from jobpilot.core.events import event_broadcaster
 from jobpilot.core.models import Job, MasterResume
 from jobpilot.pipeline.prescreen import prescreen_job
 from jobpilot.pipeline.match import evaluate_job_match
+from jobpilot.pipeline.dedupe import (
+    compute_idempotency_key,
+    filter_and_cap_company_roles,
+    normalize_email_address
+)
 from jobpilot.tailor.resume_tailor import tailor_resume_for_job
 from jobpilot.tailor.pdf_builder import generate_tailored_pdf
 from jobpilot.tailor.email_writer import generate_tailored_email
@@ -62,16 +71,56 @@ def get_gmail_drafts_folder(mail: imaplib.IMAP4_SSL) -> str:
     return '"[Gmail]/Drafts"'
 
 
+def check_imap_draft_exists(
+    mail: imaplib.IMAP4_SSL,
+    idempotency_key: str,
+    drafts_folder: Optional[str] = None
+) -> Optional[str]:
+    """
+    Layer 4.5: Checks Gmail Drafts and Sent Mail via IMAP header search
+    for 'X-JobPilot-Key: <idempotency_key>'.
+    Returns the existing message-id if found, otherwise None.
+    """
+    try:
+        dfolder = drafts_folder or get_gmail_drafts_folder(mail)
+        folders_to_check = [dfolder, '"[Gmail]/Sent Mail"']
+        for folder in folders_to_check:
+            try:
+                status, _ = mail.select(folder, readonly=True)
+                if status != "OK":
+                    continue
+                s_status, s_data = mail.search(None, f'HEADER X-JobPilot-Key "{idempotency_key}"')
+                if s_status == "OK" and s_data and s_data[0]:
+                    msg_nums = s_data[0].split()
+                    if msg_nums:
+                        latest_num = msg_nums[-1]
+                        f_status, f_data = mail.fetch(latest_num, '(BODY.PEEK[HEADER.FIELDS (MESSAGE-ID)])')
+                        if f_status == "OK" and f_data:
+                            raw_hdr = f_data[0][1].decode("utf-8", errors="ignore")
+                            match = re.search(r'Message-ID:\s*<([^>]+)>', raw_hdr, re.I)
+                            if match:
+                                return f"<{match.group(1)}>"
+                            return f"imap_matched_{idempotency_key[:16]}"
+            except Exception as fe:
+                logger.debug("IMAP header search in %s returned: %s", folder, fe)
+    except Exception as e:
+        logger.debug("Pre-draft IMAP check failed: %s", e)
+    return None
+
+
 def save_draft_to_gmail(
     recipient_email: str,
     subject: str,
     body: str,
     pdf_attachment_path: Optional[Path] = None,
-    mail_client: Optional[imaplib.IMAP4_SSL] = None
+    mail_client: Optional[imaplib.IMAP4_SSL] = None,
+    idempotency_key: Optional[str] = None,
+    job_id: Optional[str] = None
 ) -> Dict[str, Any]:
     """
     Connects to Gmail via IMAP SSL (993) and appends a formatted email message
     directly to the user's Gmail Drafts folder with the '\\Draft' flag.
+    Tags message with X-JobPilot-Key header for duplicate protection.
     Does NOT send any email.
     """
     user_email = settings.smtp_user or settings.user_email
@@ -94,13 +143,19 @@ def save_draft_to_gmail(
         drafts_folder = get_gmail_drafts_folder(mail)
 
         # Build MIME Message
+        msg_id = make_msgid(domain="gmail.com")
         msg = EmailMessage()
         msg["From"] = user_email
         msg["To"] = recipient_email
         msg["Subject"] = subject
         msg["Date"] = formatdate(localtime=True)
-        msg["Message-ID"] = make_msgid(domain="gmail.com")
+        msg["Message-ID"] = msg_id
         msg["X-Unsent"] = "1"
+        if idempotency_key:
+            msg["X-JobPilot-Key"] = idempotency_key
+        if job_id:
+            msg["X-JobPilot-Job-ID"] = str(job_id)
+        msg["X-JobPilot-Version"] = "2.0"
         msg.set_content(body)
 
         # Attach 2-page tailored PDF if provided
@@ -134,7 +189,8 @@ def save_draft_to_gmail(
             "success": True,
             "draft_folder": drafts_folder,
             "recipient": recipient_email,
-            "subject": subject
+            "subject": subject,
+            "message_id": msg_id
         }
 
     except Exception as e:
@@ -193,7 +249,8 @@ def draft_all_qualified_jobs_to_gmail(
         cursor = conn.cursor()
         cursor.execute("""
             SELECT j.id, j.title, j.company, j.location, j.description, j.apply_url, j.url,
-                   j.apply_kind, j.recruiter_email, a.id as application_id, a.status as app_status,
+                   j.apply_kind, j.recruiter_email, j.company_id, j.canonical_key,
+                   a.id as application_id, a.status as app_status,
                    a.match_score, a.resume_path, a.email_subject, a.email_body
             FROM jobs j
             LEFT JOIN applications a ON j.id = a.job_id
@@ -221,26 +278,35 @@ def draft_all_qualified_jobs_to_gmail(
     skipped_count = 0
 
     try:
+        # Pre-screen & score candidates
+        evaluated_candidates = []
         for job_dict in candidates:
-            if len(drafted_jobs) >= max_jobs:
-                break
-
-            title = job_dict.get("title", "")
-            desc = job_dict.get("description", "")
-            company = job_dict.get("company", "")
             raw_email = job_dict.get("recruiter_email", "").strip()
             recruiter_email = sanitize_email(raw_email)
             if not recruiter_email or "@" not in recruiter_email:
                 continue
 
-            # Safeguard: Blocklist check
+            title = job_dict.get("title", "")
+            desc = job_dict.get("description", "")
+            company = job_dict.get("company", "")
+
+            # Layer 4.3: Blocklist check
             if is_email_blocklisted(recruiter_email):
                 continue
 
-            # Safeguard: Cooldown check
-            in_cooldown, _ = is_company_in_cooldown(company)
-            if in_cooldown:
+            # Layer 4.3: Recipient cooldown check (30 days)
+            in_rcool, r_reason = is_recipient_in_cooldown(recruiter_email, cooldown_days=30)
+            if in_rcool:
+                logger.info("Skipping recipient %s: %s", recruiter_email, r_reason or "cooldown")
                 continue
+
+            # Layer 4.4: Company cooldown check (30 days)
+            comp_id = job_dict.get("company_id")
+            if comp_id:
+                in_ccool, c_reason = is_company_in_cooldown_ledger(comp_id, cooldown_days=30)
+                if in_ccool:
+                    logger.info("Skipping company %s: %s", company, c_reason or "cooldown")
+                    continue
 
             # Pre-screen experience/seniority
             ps = prescreen_job(title, desc)
@@ -253,7 +319,76 @@ def draft_all_qualified_jobs_to_gmail(
                 skipped_count += 1
                 continue
 
-            logger.info("Drafting to Gmail: %s at %s (Score: %.1f)", title, company, match_res.match_score)
+            job_dict["recruiter_email"] = recruiter_email
+            job_dict["match_score"] = match_res.match_score
+            job_dict["match_res"] = match_res
+            evaluated_candidates.append(job_dict)
+
+        # Layer 4.4: Multi-role capping per company (highest score wins, others skipped_company_cap)
+        eligible_candidates, capped_candidates = filter_and_cap_company_roles(evaluated_candidates, cooldown_days=30)
+        for cap_job in capped_candidates:
+            skipped_count += 1
+            logger.info("Skipping role '%s' at %s due to company cap: %s",
+                        cap_job.get("title"), cap_job.get("company"), cap_job.get("skip_note"))
+
+        for job_dict in eligible_candidates:
+            if len(drafted_jobs) >= max_jobs:
+                break
+
+            title = job_dict.get("title", "")
+            desc = job_dict.get("description", "")
+            company = job_dict.get("company", "")
+            recruiter_email = job_dict.get("recruiter_email", "")
+            company_id = job_dict.get("company_id")
+            canonical_key = job_dict.get("canonical_key") or ""
+            match_res = job_dict.get("match_res")
+
+            # Layer 4.2: Idempotency key pre-insertion BEFORE LLM call or IMAP write
+            idempotency_key = compute_idempotency_key(
+                contact_email=recruiter_email,
+                company_id=company_id,
+                job_canonical_key=canonical_key,
+                resume_template_version="v2"
+            )
+
+            outreach_id, is_new = create_or_get_outreach(
+                job_id=job_dict["id"],
+                company_id=company_id,
+                contact_email=recruiter_email,
+                idempotency_key=idempotency_key,
+                score=float(job_dict.get("match_score", 0.0)),
+                score_basis="rules",
+                status="queued"
+            )
+
+            if not is_new:
+                # Check existing status - if already drafted or sent, skip silently
+                with get_connection() as conn:
+                    c = conn.cursor()
+                    c.execute("SELECT status FROM outreach WHERE id = ?", (outreach_id,))
+                    r = c.fetchone()
+                    existing_status = r["status"] if r else ""
+                if existing_status in ["drafted", "drafted_gmail", "sent", "sent_detected", "replied", "interview", "rejected"]:
+                    logger.info("Outreach %s already handled in status %s. Skipping silently.", idempotency_key, existing_status)
+                    continue
+
+            # Layer 4.5: Pre-draft IMAP check for X-JobPilot-Key
+            existing_imap_id = check_imap_draft_exists(mail, idempotency_key)
+            if existing_imap_id:
+                logger.info("Existing draft found in Gmail with X-JobPilot-Key: %s. Attaching to outreach %d.",
+                            existing_imap_id, outreach_id)
+                update_outreach_status(
+                    outreach_id,
+                    to_status="drafted_gmail",
+                    gmail_message_id=existing_imap_id,
+                    note="Backfilled from existing Gmail draft via X-JobPilot-Key"
+                )
+                continue
+
+            # Layer 4.6: Advance state machine: queued -> drafting
+            update_outreach_status(outreach_id, to_status="drafting")
+
+            logger.info("Drafting to Gmail: %s at %s (Score: %.1f)", title, company, job_dict["match_score"])
 
             # Reconstruct Job model
             job_obj = Job(
@@ -266,7 +401,9 @@ def draft_all_qualified_jobs_to_gmail(
                 apply_url=job_dict.get("apply_url"),
                 apply_kind="email",
                 source="aggregator",
-                recruiter_email=recruiter_email
+                recruiter_email=recruiter_email,
+                canonical_key=canonical_key,
+                company_id=company_id
             )
 
             # 1. Tailor Resume
@@ -276,6 +413,7 @@ def draft_all_qualified_jobs_to_gmail(
             effective_score = tailored.match_score or match_res.match_score
             if effective_score < min_score or tailored.target_tier == "reject":
                 logger.info("Skipping %s at %s: effective score %.1f < %.1f", title, company, effective_score, min_score)
+                update_outreach_status(outreach_id, to_status="skipped_low_score", note=f"Score {effective_score:.1f} < {min_score}")
                 skipped_count += 1
                 continue
 
@@ -285,18 +423,30 @@ def draft_all_qualified_jobs_to_gmail(
             # 3. Generate Humble Cold Email
             email_sub, email_bod, email_tone = generate_tailored_email(job_obj, tailored)
 
-            # 4. Save to Gmail Drafts folder
+            # 4. Save to Gmail Drafts folder with X-JobPilot-Key
             draft_res = save_draft_to_gmail(
                 recipient_email=recruiter_email,
                 subject=email_sub,
                 body=email_bod,
                 pdf_attachment_path=Path(pdf_path) if pdf_path else None,
-                mail_client=mail
+                mail_client=mail,
+                idempotency_key=idempotency_key,
+                job_id=job_obj.id
             )
 
             if not draft_res["success"]:
                 logger.error("Failed drafting %s to Gmail: %s", job_obj.company, draft_res.get("error"))
                 continue
+
+            msg_id = draft_res.get("message_id")
+
+            # Layer 4.6: Advance state machine: drafting -> drafted_gmail
+            update_outreach_status(
+                outreach_id,
+                to_status="drafted_gmail",
+                gmail_message_id=msg_id,
+                note=f"Saved directly to Gmail Drafts folder for {recruiter_email}"
+            )
 
             # 5. Persist to SQLite
             tailored_json_path = str(settings.resume_output_dir / f"tailored_{job_obj.id}.json")
