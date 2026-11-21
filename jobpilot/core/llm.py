@@ -11,7 +11,7 @@ from jobpilot.core.db import (
     get_today_llm_usage,
     log_event
 )
-from jobpilot.core.budget import budget_governor, BudgetExceededError
+from jobpilot.core.budget import budget_governor, BudgetExceededError, key_rotator
 
 logger = logging.getLogger("jobpilot.llm")
 
@@ -71,8 +71,8 @@ def generate(
         return cached
 
     # 2. Check API Key
-    api_key = settings.gemini_api_key.strip()
-    if not api_key or api_key.startswith("your_"):
+    available_keys = key_rotator.keys
+    if not available_keys:
         raise RuntimeError("GEMINI_API_KEY is missing or invalid in .env. LLM generation requires a valid Gemini API key.")
 
     primary_model = settings.gemini_model or "gemini-2.0-flash"
@@ -96,7 +96,8 @@ def generate(
     import google.generativeai as genai
     from google.api_core import exceptions
 
-    genai.configure(api_key=api_key)
+    active_key = key_rotator.get_current_key()
+    genai.configure(api_key=active_key)
     candidate_models = []
     for m in [primary_model, "gemini-2.0-flash", "gemini-2.5-flash", "gemini-1.5-flash"]:
         if m and m not in candidate_models:
@@ -140,6 +141,13 @@ def generate(
 
             except (exceptions.ResourceExhausted, exceptions.TooManyRequests) as e:
                 last_error = e
+                # Automatic failover: switch to next API key immediately
+                if len(available_keys) > 1:
+                    new_key = key_rotator.rotate_key(reason=f"Quota exhausted (429) on model {model_name}")
+                    genai.configure(api_key=new_key)
+                    logger.info("Switched to rotated Gemini API key (%s). Retrying call...", key_rotator.mask_key(new_key))
+                    continue
+
                 wait_sec = backoff_base ** (attempt + 1)
                 logger.warning("Quota exhausted on %s (attempt %d). Waiting %.1fs...", model_name, attempt + 1, wait_sec)
                 time.sleep(wait_sec)

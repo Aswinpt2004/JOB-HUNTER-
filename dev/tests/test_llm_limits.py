@@ -25,12 +25,14 @@ def test_cache_avoids_llm_call(monkeypatch):
 
 def test_quota_guard_fail_fast(monkeypatch):
     import pytest
+    import uuid
     from src.config import settings, Config
     # Set limit to 0 requests
     monkeypatch.setattr(Config, "llm_max_requests_per_day", property(lambda self: 0))
 
     # Any non-cached call should hit quota guard and raise RuntimeError (fail-fast)
+    unique_prompt = f"Brand new un-cached prompt {uuid.uuid4()} that triggers quota guard"
     with pytest.raises(RuntimeError) as exc_info:
-        generate("Brand new un-cached prompt that triggers quota guard", json_mode=False)
+        generate(unique_prompt, json_mode=False)
     assert "QUOTA GUARD" in str(exc_info.value)
 

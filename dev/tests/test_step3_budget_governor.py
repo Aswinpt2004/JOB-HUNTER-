@@ -168,3 +168,30 @@ def test_governor_pacing():
     elapsed = time.time() - start
     assert elapsed >= 0.04
 
+
+def test_gemini_key_rotator():
+    from jobpilot.core.budget import GeminiKeyRotator
+
+    rotator = GeminiKeyRotator()
+    with patch.object(GeminiKeyRotator, "keys", ["KEY_A", "KEY_B"]):
+        # Initial key
+        assert rotator.get_current_key() == "KEY_A"
+        # Rotate on quota exhaustion
+        next_key = rotator.rotate_key(reason="quota limit 429")
+        assert next_key == "KEY_B"
+        assert rotator.get_current_key() == "KEY_B"
+        # Rotate wraps around
+        next_key_wrap = rotator.rotate_key(reason="quota limit 429")
+        assert next_key_wrap == "KEY_A"
+        assert rotator.get_current_key() == "KEY_A"
+
+
+def test_gemini_key_rotator_mask():
+    from jobpilot.core.budget import GeminiKeyRotator
+    rotator = GeminiKeyRotator()
+    masked = rotator.mask_key("TEST_KEY_1234567890_DUMMY_ABCD")
+    assert masked.startswith("TEST_K")
+    assert masked.endswith("ABCD")
+    assert "..." in masked
+
+

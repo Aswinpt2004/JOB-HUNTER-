@@ -218,7 +218,27 @@ class Config:
     # API Keys & Secrets
     @property
     def gemini_api_key(self) -> str:
-        return os.getenv("GEMINI_API_KEY", "")
+        keys = self.gemini_api_keys
+        return keys[0] if keys else ""
+
+    @property
+    def gemini_api_keys(self) -> List[str]:
+        raw_keys = []
+        if os.getenv("GEMINI_API_KEYS"):
+            raw_keys.extend(os.getenv("GEMINI_API_KEYS", "").split(","))
+        if os.getenv("GEMINI_API_KEY"):
+            raw_keys.extend(os.getenv("GEMINI_API_KEY", "").split(","))
+        for idx in range(2, 6):
+            k = os.getenv(f"GEMINI_API_KEY_{idx}")
+            if k:
+                raw_keys.append(k)
+
+        valid = []
+        for k in raw_keys:
+            clean = k.strip()
+            if clean and not clean.startswith("your_") and clean not in valid:
+                valid.append(clean)
+        return valid
 
     @property
     def gemini_model(self) -> str:

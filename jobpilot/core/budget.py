@@ -32,6 +32,51 @@ class BudgetExceededError(RuntimeError):
     pass
 
 
+class GeminiKeyRotator:
+    """
+    Manages multiple Google Gemini API keys with automatic failover and rotation
+    when a key reaches its 429 quota limit or exhausts its budget.
+    """
+
+    def __init__(self):
+        self._current_index = 0
+
+    @property
+    def keys(self) -> list[str]:
+        return settings.gemini_api_keys
+
+    def get_current_key(self) -> str:
+        k_list = self.keys
+        if not k_list:
+            raise RuntimeError("No valid GEMINI_API_KEY configured in .env. Please configure at least one valid Gemini API key.")
+        idx = self._current_index % len(k_list)
+        return k_list[idx]
+
+    def rotate_key(self, reason: str = "quota_exhausted") -> str:
+        k_list = self.keys
+        if not k_list:
+            raise RuntimeError("No valid GEMINI_API_KEY configured in .env.")
+        old_idx = self._current_index % len(k_list)
+        self._current_index = (self._current_index + 1) % len(k_list)
+        new_idx = self._current_index
+        new_key = k_list[new_idx]
+        logger.warning(
+            "Rotating Gemini API Key: switching from Key #%d (%s) to Key #%d (%s) [total keys: %d] due to: %s",
+            old_idx + 1, self.mask_key(k_list[old_idx]),
+            new_idx + 1, self.mask_key(new_key),
+            len(k_list), reason
+        )
+        return new_key
+
+    def mask_key(self, key_str: str) -> str:
+        if len(key_str) > 10:
+            return key_str[:6] + "..." + key_str[-4:]
+        return "***"
+
+
+key_rotator = GeminiKeyRotator()
+
+
 def get_pacific_today() -> str:
     """
     Returns the current date formatted as YYYY-MM-DD in US Pacific Time (America/Los_Angeles).
