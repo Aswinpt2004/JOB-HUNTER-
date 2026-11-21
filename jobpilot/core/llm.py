@@ -11,10 +11,11 @@ from jobpilot.core.db import (
     get_today_llm_usage,
     log_event
 )
+from jobpilot.core.budget import budget_governor, BudgetExceededError
 
 logger = logging.getLogger("jobpilot.llm")
 
-# Global pacing state to guarantee we never exceed 15 RPM
+# Global pacing state
 _last_live_call_timestamp: float = 0.0
 
 
@@ -29,18 +30,24 @@ def _estimate_tokens(text: str) -> int:
     return max(1, len(text) // 4)
 
 
-def generate(prompt: str, json_mode: bool = False, max_retries: int = 2, backoff_base: float = 2.0) -> str:
+def generate(
+    prompt: str,
+    json_mode: bool = False,
+    max_retries: int = 2,
+    backoff_base: float = 2.0,
+    run_id: Optional[int] = None,
+    outreach_id: Optional[int] = None,
+    stage: str = "generate"
+) -> str:
     """
     Unified LLM call with strict anti-waste guardrails:
-    1. Caches responses by SHA-256 in SQLite.
-    2. Enforces daily request and token budgets.
-    3. Paces requests with min_seconds_between_calls.
+    1. Caches responses by SHA-256 in SQLite (0 tokens).
+    2. Enforces daily request and token budgets aligned to Pacific midnight.
+    3. Paces requests with min_seconds_between_calls (< 15 RPM).
     4. Truncates overly long prompt input.
-    5. Tracks daily token consumption in SQLite.
+    5. Tracks daily token consumption in llm_budget and audits in llm_calls.
     6. Automatic fallback between flash models.
     """
-    global _last_live_call_timestamp
-
     max_chars = settings.llm_max_input_characters
     if len(prompt) > max_chars + 1000:
         logger.info("Prompt exceeded %d chars; trimming boilerplate to conserve tokens.", max_chars)
@@ -52,6 +59,15 @@ def generate(prompt: str, json_mode: bool = False, max_retries: int = 2, backoff
     cached = get_cached_llm_response(prompt_hash)
     if cached is not None:
         logger.debug("LLM cache hit for hash: %s", prompt_hash[:10])
+        budget_governor.record_spend(
+            model="cache",
+            prompt_tokens=0,
+            completion_tokens=0,
+            run_id=run_id,
+            outreach_id=outreach_id,
+            stage=stage,
+            cached=True
+        )
         return cached
 
     # 2. Check API Key
@@ -59,36 +75,30 @@ def generate(prompt: str, json_mode: bool = False, max_retries: int = 2, backoff
     if not api_key or api_key.startswith("your_"):
         raise RuntimeError("GEMINI_API_KEY is missing or invalid in .env. LLM generation requires a valid Gemini API key.")
 
-    # 3. Check Daily Token & Request Quota
-    usage = get_today_llm_usage()
-    if usage["request_count"] >= settings.llm_max_requests_per_day:
-        msg = f"[QUOTA GUARD] Daily request limit ({settings.llm_max_requests_per_day}) reached for today."
-        logger.error(msg)
-        log_event("llm_guard", msg, level="ERROR")
-        raise RuntimeError(msg)
+    primary_model = settings.gemini_model or "gemini-2.0-flash"
 
-    if usage["total_tokens"] >= settings.llm_max_tokens_per_day:
-        msg = f"[QUOTA GUARD] Daily token ceiling ({settings.llm_max_tokens_per_day}) reached for today."
+    # 3. Check Daily Token & Request Quota (Governor Pre-flight with Pacific midnight reset)
+    can_proceed, reason = budget_governor.check_preflight(
+        model=primary_model,
+        estimated_prompt_tokens=_estimate_tokens(prompt),
+        estimated_completion_tokens=500
+    )
+    if not can_proceed:
+        msg = f"[QUOTA GUARD] {reason}"
         logger.error(msg)
         log_event("llm_guard", msg, level="ERROR")
-        raise RuntimeError(msg)
+        raise BudgetExceededError(msg)
 
     # 4. Pacing Rate Limiter
-    min_interval = settings.llm_min_seconds_between_calls
-    elapsed_since_last = time.time() - _last_live_call_timestamp
-    if elapsed_since_last < min_interval:
-        sleep_needed = min_interval - elapsed_since_last
-        logger.debug("Pacing LLM call: pausing %.2fs...", sleep_needed)
-        time.sleep(sleep_needed)
+    budget_governor.pace_call()
 
     # 5. Gemini API invocation
     import google.generativeai as genai
     from google.api_core import exceptions
 
     genai.configure(api_key=api_key)
-    primary_model = settings.gemini_model or "gemini-3.5-flash-lite"
     candidate_models = []
-    for m in [primary_model, "gemini-3.5-flash-lite", "gemini-3.8-flash"]:
+    for m in [primary_model, "gemini-2.0-flash", "gemini-2.5-flash", "gemini-1.5-flash"]:
         if m and m not in candidate_models:
             candidate_models.append(m)
 
@@ -101,7 +111,6 @@ def generate(prompt: str, json_mode: bool = False, max_retries: int = 2, backoff
 
         for attempt in range(max_retries + 1):
             try:
-                _last_live_call_timestamp = time.time()
                 model = genai.GenerativeModel(model_name=model_name, generation_config=generation_config)
                 response = model.generate_content(prompt)
 
@@ -109,11 +118,23 @@ def generate(prompt: str, json_mode: bool = False, max_retries: int = 2, backoff
                 if not text:
                     raise ValueError(f"Gemini returned an empty response from model {model_name}")
 
-                # Record tokens
-                est_tokens = _estimate_tokens(prompt) + _estimate_tokens(text)
+                # Record tokens in budget and legacy usage
+                prompt_tok = _estimate_tokens(prompt)
+                comp_tok = _estimate_tokens(text)
+                est_tokens = prompt_tok + comp_tok
                 record_llm_usage(call_type="generate", tokens_used=est_tokens)
 
-                # Cache
+                budget_governor.record_spend(
+                    model=model_name,
+                    prompt_tokens=prompt_tok,
+                    completion_tokens=comp_tok,
+                    run_id=run_id,
+                    outreach_id=outreach_id,
+                    stage=stage,
+                    cached=False
+                )
+
+                # Cache response
                 set_cached_llm_response(prompt_hash, text)
                 return text
 
@@ -128,4 +149,5 @@ def generate(prompt: str, json_mode: bool = False, max_retries: int = 2, backoff
                 break
 
     raise RuntimeError(f"All candidate Gemini models failed. Last error: {last_error}")
+
 

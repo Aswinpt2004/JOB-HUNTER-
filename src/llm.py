@@ -11,6 +11,7 @@ from src.db import (
     get_today_llm_usage,
     log_event
 )
+from jobpilot.core.budget import budget_governor, BudgetExceededError
 
 logger = logging.getLogger("jobpilot.llm")
 
@@ -54,12 +55,15 @@ def generate(prompt: str, json_mode: bool = False, max_retries: int = 2, backoff
     cached = get_cached_llm_response(prompt_hash)
     if cached is not None:
         logger.debug("LLM cache hit (0 tokens used) for hash: %s", prompt_hash[:10])
+        budget_governor.record_spend(model="cache", prompt_tokens=0, completion_tokens=0, cached=True)
         return cached
 
     # Guardrail 2: Check API Key presence - Fail Fast
     api_key = settings.gemini_api_key.strip()
     if not api_key or api_key.startswith("your_"):
         raise RuntimeError("GEMINI_API_KEY is missing or invalid in .env. LLM generation requires a valid Gemini API key.")
+
+    primary_model = settings.gemini_model or "gemini-2.0-flash"
 
     # Guardrail 3: Check Daily Token & Request Quota - Fail Fast
     usage = get_today_llm_usage()
@@ -75,13 +79,20 @@ def generate(prompt: str, json_mode: bool = False, max_retries: int = 2, backoff
         log_event("llm_guard", msg, level="ERROR")
         raise RuntimeError(msg)
 
-    # Guardrail 4: Pacing Rate Limiter (enforces minimum seconds between calls to prevent 429)
-    min_interval = settings.llm_min_seconds_between_calls
-    elapsed_since_last = time.time() - _last_live_call_timestamp
-    if elapsed_since_last < min_interval:
-        sleep_needed = min_interval - elapsed_since_last
-        logger.debug("Pacing LLM call: pausing %.2fs to keep strictly within free tier RPM limits...", sleep_needed)
-        time.sleep(sleep_needed)
+    # Governor Pre-flight check with Pacific midnight alignment
+    can_proceed, reason = budget_governor.check_preflight(
+        model=primary_model,
+        estimated_prompt_tokens=_estimate_tokens(prompt),
+        estimated_completion_tokens=500
+    )
+    if not can_proceed:
+        msg = f"[QUOTA GUARD] {reason}"
+        logger.error(msg)
+        log_event("llm_guard", msg, level="ERROR")
+        raise BudgetExceededError(msg)
+
+    # Guardrail 4: Pacing Rate Limiter
+    budget_governor.pace_call()
 
     # 5. Invoke Gemini with candidate models and automatic fallback on quota exhaustion
     import google.generativeai as genai
@@ -127,6 +138,12 @@ def generate(prompt: str, json_mode: bool = False, max_retries: int = 2, backoff
                     p_tokens = _estimate_tokens(prompt)
                     c_tokens = _estimate_tokens(text)
                     record_llm_usage(prompt_tokens=p_tokens, completion_tokens=c_tokens)
+                    budget_governor.record_spend(
+                        model=model_name,
+                        prompt_tokens=p_tokens,
+                        completion_tokens=c_tokens,
+                        cached=False
+                    )
 
                     # Cache successful response so it is NEVER called again
                     set_cached_llm_response(prompt_hash, text)
