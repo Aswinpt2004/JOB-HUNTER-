@@ -1,21 +1,36 @@
 {
+  "basics": {
+    "name": "Aswin P T",
+    "headline": "AI/ML Engineer | Computer Vision & LLM Applications",
+    "phone": "+91 88913 81713",
+    "email": "aswinsureshpt@gmail.com",
+    "location": "Thiruvananthapuram, Kerala",
+    "links": {
+      "portfolio": "https://codedbyaswinpt.vercel.app/",
+      "linkedin": "https://www.linkedin.com/in/aswinpt2004",
+      "github": "https://github.com/Aswinpt2004"
+    }
+  },
   "contact": {
     "name": "Aswin P T",
-    "email": "aswinpt2004@gmail.com",
+    "headline": "AI/ML Engineer | Computer Vision & LLM Applications",
     "phone": "+91 88913 81713",
+    "email": "aswinsureshpt@gmail.com",
     "location": "Thiruvananthapuram, Kerala, India",
     "linkedin": "https://www.linkedin.com/in/aswinpt2004",
     "github": "https://github.com/Aswinpt2004",
     "portfolio": "https://codedbyaswinpt.vercel.app/"
   },
-  "summary": "AI/ML engineer (M.Sc. Computer Science, Machine Intelligence, 2026) with hands-on experience building computer-vision systems for drone and surveillance video, and production LLM applications in Python. At Quantumweave Intelligence, I develop detection, tracking, and intrusion-analytics pipelines with GPU inference, and surveillance dashboards. Experienced in agentic workflows, RAG systems, document extraction, and federated graph learning. Strong in Python and PyTorch, focused on false-positive reduction, clean evaluation, and collaborative Git workflows.",
+  "summary": "AI/ML engineer (M.Sc. in Computer Science - Machine Intelligence, 2026) with hands-on experience building computer-vision systems for drone and surveillance video, and production LLM applications in Python. At Quantumweave Intelligence, builds detection, tracking, telemetry-aware geofence analytics, and command dashboards for land (DVAS) and maritime (SmartQEye Coastal) drone deployments. Strong foundation in Python and PyTorch, focused on false-positive reduction, clean evaluation, and collaborative Git workflows.",
   "summary_facts": [
-    "AI/ML engineer (M.Sc. Computer Science, Machine Intelligence, 2026) with about 6 months of professional experience across research and industry internships.",
-    "At Quantumweave Intelligence, develops computer-vision pipelines (YOLO, RT-DETR, ByteTrack) for drone and surveillance video with GPU inference optimization and false-positive reduction.",
-    "Built an offline Malayalam-English RAG chatbot using Llama-3 and Ollama, plus an agentic storefront platform producing Pydantic-validated structured outputs.",
-    "Engineered an automated PDF/DOCX medical report extraction pipeline and contributed FastAPI backend modules to a clinical PI-RADS reporting platform at Synbrains Solutions.",
-    "Designed FedGraph-Shield, a hierarchical federated graph neural network framework with differential privacy for fraud detection across banking networks.",
-    "Strong technical foundation in Python, PyTorch, FastAPI, Django, Docker, and REST APIs with rigorous evaluation and clean documentation."
+    "AI/ML engineer with an M.Sc. in Computer Science (Machine Intelligence), 2026",
+    "Hands-on experience building computer-vision systems for drone and surveillance video",
+    "Hands-on experience building LLM applications in Python",
+    "At Quantumweave Intelligence, builds drone-video AI on two projects: DVAS (land detection, tracking, geofence analytics, explainable anomaly detection) and SmartQEye Coastal (maritime vessel detection and a command-centre dashboard)",
+    "Earlier projects include an agentic storefront generator, a RAG-based offline Llama-3 chatbot, and federated graph learning for fraud detection",
+    "Strong in Python and PyTorch",
+    "Careful about evaluation and false-positive reduction",
+    "Used to documenting work clearly in Git-based teams"
   ],
   "skills": {
     "Programming": [
@@ -29,35 +44,34 @@
     "GenAI & Agents": [
       "LLM/VLM API integration (Gemini API)",
       "Llama-3 via Ollama",
-      "retrieval-augmented generation (RAG)",
-      "agentic AI workflows",
-      "prompt design",
-      "structured outputs (Pydantic)",
-      "hybrid rule-based + LLM systems"
+      "Retrieval-augmented generation (RAG)",
+      "Agentic AI workflows",
+      "Prompt design",
+      "Structured outputs (Pydantic)",
+      "Hybrid rule-based + LLM systems"
     ],
     "Data & Experimentation": [
       "Data collection and preprocessing",
-      "annotation",
+      "Annotation",
       "PDF/DOCX/image extraction",
       "Pydantic schema validation",
-      "model benchmarking",
-      "experiment documentation"
+      "Model benchmarking",
+      "Experiment documentation"
     ],
     "Backend & Integration": [
       "FastAPI",
       "Flask",
       "Django",
       "Node.js",
+      "React",
       "REST APIs",
       "PostgreSQL",
       "MySQL"
     ],
     "Data & Cloud": [
-      "Data preparation and annotation",
-      "PDF/DOCX extraction",
       "SQL",
       "PostgreSQL",
-      "Google Cloud Platform (GCP)",
+      "Google Cloud Platform",
       "Docker (deployment)",
       "Git",
       "Jupyter",
@@ -67,60 +81,307 @@
       "PyTorch",
       "TensorFlow",
       "OpenCV",
-      "model benchmarking",
-      "experiment design",
-      "inference optimisation",
-      "privacy-preserving ML (Flower, differential privacy)"
+      "Object detection (RF-DETR, RT-DETR)",
+      "Multi-object tracking (ByteTrack, BoT-SORT)",
+      "Kalman filtering",
+      "Model benchmarking",
+      "Experiment design",
+      "Inference optimisation",
+      "Privacy-preserving ML (Flower, differential privacy)"
+    ]
+  },
+  "canonical_skills": {
+    "Programming": [
+      "Python",
+      "JavaScript",
+      "TypeScript",
+      "SQL",
+      "C",
+      "C++"
+    ],
+    "GenAI & Agents": [
+      "LLM/VLM API integration (Gemini API)",
+      "Llama-3 via Ollama",
+      "Retrieval-augmented generation (RAG)",
+      "Agentic AI workflows",
+      "Prompt design",
+      "Structured outputs (Pydantic)",
+      "Hybrid rule-based + LLM systems"
+    ],
+    "Data & Experimentation": [
+      "Data collection and preprocessing",
+      "Annotation",
+      "PDF/DOCX/image extraction",
+      "Pydantic schema validation",
+      "Model benchmarking",
+      "Experiment documentation"
+    ],
+    "Backend & Integration": [
+      "FastAPI",
+      "Flask",
+      "Django",
+      "Node.js",
+      "React",
+      "REST APIs",
+      "PostgreSQL",
+      "MySQL"
+    ],
+    "Data & Cloud": [
+      "SQL",
+      "PostgreSQL",
+      "Google Cloud Platform",
+      "Docker (deployment)",
+      "Git",
+      "Jupyter",
+      "Google Colab"
+    ],
+    "ML & Evaluation": [
+      "PyTorch",
+      "TensorFlow",
+      "OpenCV",
+      "Object detection (RF-DETR, RT-DETR)",
+      "Multi-object tracking (ByteTrack, BoT-SORT)",
+      "Kalman filtering",
+      "Model benchmarking",
+      "Experiment design",
+      "Inference optimisation",
+      "Privacy-preserving ML (Flower, differential privacy)"
     ]
   },
   "experience": [
     {
+      "id": "exp1",
       "company": "Quantumweave Intelligence",
       "role": "Research Assistant – AI & Data Science",
       "location": "Thiruvananthapuram, India",
+      "start": "Aug 2026",
+      "end": "Present",
       "start_date": "Aug 2026",
       "end_date": "Present",
+      "dates": "Aug 2026 - Present",
       "bullets": [
         {
           "id": "exp1b1",
-          "text": "Build and optimise computer-vision pipelines for UAV and surveillance video: object detection (YOLO, RT-DETR, RF-DETR), multi-object tracking (ByteTrack/BoT-SORT), and crowd counting (CSRNet), with GPU inference and configurable presets."
+          "text": "DVAS (land): Built drone-video detection for road and crowd scenes using RF-DETR on VisDrone, switching aerial and COCO models by flight altitude; calibrated per-class thresholds, NMS, and ignore zones to remove 3,213 false truck detections and 88% of false cars on a test sequence.",
+          "skills": [
+            "Computer Vision",
+            "Object Detection",
+            "RF-DETR",
+            "PyTorch",
+            "GPU inference",
+            "False-positive reduction",
+            "NMS"
+          ],
+          "tags": [
+            "cv",
+            "drone",
+            "detection",
+            "evaluation"
+          ],
+          "project": "DVAS",
+          "metrics": [
+            "3,213",
+            "88%"
+          ]
         },
         {
           "id": "exp1b2",
-          "text": "Developed telemetry-aware drone intrusion detection that combines flight telemetry, camera projection, and geofencing with a temporal state machine, and exports structured analytics."
+          "text": "DVAS (land): Developed telemetry-aware geofence intrusion analytics: DJI SRT telemetry parsing, 3D camera ground projection (1.9 px mean error), gimbal smoothing, and a hysteresis state machine, exporting structured analytics JSON.",
+          "skills": [
+            "Telemetry",
+            "Geofencing",
+            "Camera projection",
+            "State machine",
+            "Analytics"
+          ],
+          "tags": [
+            "cv",
+            "drone",
+            "analytics"
+          ],
+          "project": "DVAS",
+          "metrics": [
+            "1.9 px"
+          ]
         },
         {
           "id": "exp1b3",
-          "text": "Cut false positives and flicker with physical-size filters, calibrated thresholds, and track smoothing; added automated unit tests."
+          "text": "DVAS (land): Built explainable suspicious-object and anomaly detection (abandoned object, loitering, vehicle drop-off, zone intrusion) as a transparent rule engine on RF-DETR detections, with ego-motion compensation, an ownership graph, and a two-evidence alert rule.",
+          "skills": [
+            "Anomaly Detection",
+            "Explainable AI",
+            "RF-DETR",
+            "Rule-based reasoning",
+            "Ego-motion compensation"
+          ],
+          "tags": [
+            "cv",
+            "anomaly",
+            "explainability"
+          ],
+          "project": "DVAS"
         },
         {
           "id": "exp1b4",
-          "text": "Built explainable anomaly and suspicious-object detection for aerial video, plus maritime vessel detection and tracking, using rule-based reasoning on top of detector outputs."
+          "text": "DVAS (land): Stabilised multi-object tracking on 4K aerial video with ByteTrack and Kalman/EMA box smoothing (moving-car jerk 5.02 to 1.78 px/f² live, 62% fewer tracks created); fixed a COCO class-index bug and a 4K memory leak; kept automated tests (up to 110) with ruff and mypy.",
+          "skills": [
+            "Multi-Object Tracking",
+            "ByteTrack",
+            "Kalman filtering",
+            "Track smoothing",
+            "Unit testing",
+            "Debugging"
+          ],
+          "tags": [
+            "cv",
+            "tracking",
+            "testing"
+          ],
+          "project": "DVAS",
+          "metrics": [
+            "5.02 to 1.78 px/f²",
+            "-62%"
+          ]
         },
         {
           "id": "exp1b5",
-          "text": "Built Docker-deployed web dashboards for multi-feed drone surveillance and incident reporting; benchmarked models and documented results for the team."
+          "text": "DVAS (land): Benchmarked aerial detectors on a GTX 1650 (RT-DETRv4-M 55.1% mAP50 vs RF-DETR-Nano 30.6%; tiling lifted small-object mAP 152%) and documented model, dataset, and licence decisions (Apache-2.0 only) for the team.",
+          "skills": [
+            "Model benchmarking",
+            "Tiled inference",
+            "RT-DETR",
+            "Documentation",
+            "mAP evaluation"
+          ],
+          "tags": [
+            "cv",
+            "benchmarking",
+            "documentation"
+          ],
+          "project": "DVAS",
+          "metrics": [
+            "55.1% mAP50",
+            "+152%"
+          ]
+        },
+        {
+          "id": "exp1b6",
+          "text": "SmartQEye Coastal (maritime): Built drone vessel detection and tracking with RF-DETR, ByteTrack, ORB+RANSAC ego-motion, and water masking; false tracks on a breakwater clip fell from 188 to 0 and a dense-harbour frame went from 4 to 74 detected craft.",
+          "skills": [
+            "Maritime vessel detection",
+            "RF-DETR",
+            "ByteTrack",
+            "Water masking",
+            "Ego-motion compensation"
+          ],
+          "tags": [
+            "cv",
+            "maritime",
+            "tracking"
+          ],
+          "project": "Coastal",
+          "metrics": [
+            "188 to 0",
+            "4 to 74"
+          ]
+        },
+        {
+          "id": "exp1b7",
+          "text": "SmartQEye Coastal (maritime): Redesigned the vessel taxonomy into type, placement, and activity state, added a person-in-water size guard, and removed frozen 'zombie' boxes (10+ to 0) with Kalman filtering and camera-motion compensation.",
+          "skills": [
+            "Taxonomy design",
+            "Kalman filtering",
+            "Camera motion compensation",
+            "Maritime vessel detection",
+            "Multi-Object Tracking"
+          ],
+          "tags": [
+            "cv",
+            "maritime",
+            "tracking"
+          ],
+          "project": "Coastal",
+          "metrics": [
+            "10+ to 0"
+          ]
+        },
+        {
+          "id": "exp1b8",
+          "text": "SmartQEye Coastal (maritime): Built SmartQEye 360, a Docker-deployed React/TypeScript command-centre dashboard with a 20-feed drone wall, EO/thermal detail view and mission map, geofence and UAV tasking, hash-stamped evidence capture, and PDF incident reports (Vitest-tested).",
+          "skills": [
+            "React",
+            "TypeScript",
+            "Docker",
+            "Web dashboards",
+            "Vitest"
+          ],
+          "tags": [
+            "backend",
+            "deployment",
+            "frontend"
+          ],
+          "project": "Coastal",
+          "metrics": [
+            "20 feeds"
+          ]
         }
+      ],
+      "projects": [
+        "DVAS – Drone Video Analytics System (land)",
+        "SmartQEye Coastal (maritime)"
       ]
     },
     {
+      "id": "exp2",
       "company": "Synbrains Solutions Pvt Ltd",
       "role": "AI/ML Intern",
       "location": "Kochi, India",
+      "start": "Mar 2026",
+      "end": "May 2026",
       "start_date": "Mar 2026",
       "end_date": "May 2026",
+      "dates": "Mar 2026 - May 2026",
       "bullets": [
         {
           "id": "exp2b1",
-          "text": "Built an automated report-extraction pipeline from specification documents with no prior codebase, using Pydantic data contracts and regex-based parsing to convert raw PDF/DOCX medical reports into validated ReportDraft schemas."
+          "text": "Built an automated report-extraction pipeline from specification documents with no prior codebase, using Pydantic data contracts and regex-based parsing to convert raw PDF/DOCX medical reports into validated ReportDraft schemas.",
+          "skills": [
+            "Pydantic",
+            "Regex",
+            "PDF/DOCX extraction",
+            "Schema validation",
+            "Document processing"
+          ],
+          "tags": [
+            "document-ai",
+            "healthcare",
+            "extraction"
+          ]
         },
         {
           "id": "exp2b2",
-          "text": "Contributed to a clinical AI reporting platform (PI-RADS) with FastAPI backend integration, scoring, image-handling, and sector-mapping modules."
+          "text": "Contributed to a clinical AI reporting platform (PI-RADS) with FastAPI backend integration, scoring, image-handling, and sector-mapping modules.",
+          "skills": [
+            "FastAPI",
+            "PI-RADS",
+            "Image handling",
+            "Backend integration"
+          ],
+          "tags": [
+            "backend",
+            "healthcare",
+            "medical-imaging"
+          ]
         },
         {
           "id": "exp2b3",
-          "text": "Worked in Git branching workflows for collaborative feature development across the team."
+          "text": "Worked in Git branching workflows for collaborative feature development across the team.",
+          "skills": [
+            "Git"
+          ],
+          "tags": [
+            "collaboration"
+          ]
         }
       ]
     }
@@ -129,16 +390,50 @@
     {
       "id": "p1",
       "name": "AI-Powered E-Commerce Storefront & Catalog Generation Agent",
-      "technologies": ["Python", "FastAPI", "Agentic AI", "LLMs", "Vision-Language Models", "Pydantic"],
-      "description": "Agentic platform converting natural-language prompts and product images into full e-commerce storefronts and structured catalogs.",
+      "title": "AI-Powered E-Commerce Storefront & Catalog Generation Agent",
+      "stack": [
+        "Python",
+        "Agentic AI",
+        "LLMs",
+        "Vision-Language Models",
+        "FastAPI"
+      ],
+      "technologies": [
+        "Python",
+        "Agentic AI",
+        "LLMs",
+        "Vision-Language Models",
+        "FastAPI"
+      ],
+      "description": "Agentic platform converting natural-language prompts and product images into complete e-commerce storefronts and structured catalogs.",
       "bullets": [
         {
           "id": "p1b1",
-          "text": "Built an agentic platform that converts natural-language prompts into complete e-commerce storefronts, autonomously generating branding, category hierarchy, landing pages, and website content."
+          "text": "Built an agentic platform that converts natural-language prompts into complete e-commerce storefronts, autonomously generating branding, category hierarchy, landing pages, and website content.",
+          "skills": [
+            "Agentic AI",
+            "LLMs",
+            "Python"
+          ],
+          "tags": [
+            "genai",
+            "agents"
+          ]
         },
         {
           "id": "p1b2",
-          "text": "Built a multimodal pipeline using VLMs and LLMs to extract product information from images and generate structured catalogs with titles, descriptions, specifications, categories, and SEO metadata."
+          "text": "Built a multimodal pipeline using VLMs and LLMs to extract product information from images and generate structured catalogs with titles, descriptions, specifications, categories, and SEO metadata.",
+          "skills": [
+            "VLM",
+            "LLMs",
+            "Multimodal",
+            "Structured outputs"
+          ],
+          "tags": [
+            "genai",
+            "multimodal",
+            "extraction"
+          ]
         }
       ],
       "link": "https://github.com/Aswinpt2004"
@@ -146,16 +441,48 @@
     {
       "id": "p2",
       "name": "KuTo: Kerala-First Managed Booking Marketplace",
-      "technologies": ["Next.js", "React", "TypeScript", "Tailwind CSS", "Gemini API"],
+      "title": "KuTo: Kerala-First Managed Booking Marketplace",
+      "stack": [
+        "Next.js",
+        "React",
+        "TypeScript",
+        "Tailwind CSS",
+        "Gemini API"
+      ],
+      "technologies": [
+        "Next.js",
+        "React",
+        "TypeScript",
+        "Tailwind CSS",
+        "Gemini API"
+      ],
       "description": "Managed travel booking marketplace for Kerala experiences, stays, and transport.",
       "bullets": [
         {
           "id": "p2b1",
-          "text": "Built a managed booking marketplace for Kerala covering guides, stays, transport, and experiences; customers can book one service or ask an organiser to arrange a visit."
+          "text": "Built a managed booking marketplace for Kerala covering guides, stays, transport, and experiences; customers can book one service or ask an organiser to arrange a visit.",
+          "skills": [
+            "Next.js",
+            "React",
+            "TypeScript",
+            "Tailwind CSS"
+          ],
+          "tags": [
+            "fullstack",
+            "frontend"
+          ]
         },
         {
           "id": "p2b2",
-          "text": "Modelled every booking with a responsible provider, accepted terms, payment records, and a support route; combined visits have a lead organiser and separately recorded components."
+          "text": "Modelled every booking with a responsible provider, accepted terms, payment records, and a support route; combined visits have a lead organiser and separately recorded components.",
+          "skills": [
+            "Data modelling",
+            "Gemini API"
+          ],
+          "tags": [
+            "fullstack",
+            "data-modelling"
+          ]
         }
       ],
       "link": "https://codedbyaswinpt.vercel.app/"
@@ -163,16 +490,51 @@
     {
       "id": "p3",
       "name": "Manglish WhatsApp Chatbot (RAG with Llama-3 / Ollama)",
-      "technologies": ["Node.js", "Python", "Llama-3", "Ollama", "RAG", "Hybrid AI"],
+      "title": "Manglish WhatsApp Chatbot (RAG with Llama-3 / Ollama)",
+      "stack": [
+        "Node.js",
+        "Llama-3",
+        "Ollama",
+        "RAG",
+        "Hybrid AI"
+      ],
+      "technologies": [
+        "Node.js",
+        "Llama-3",
+        "Ollama",
+        "RAG",
+        "Hybrid AI"
+      ],
       "description": "Offline regional-language assistant grounding local Llama-3 inference via RAG.",
       "bullets": [
         {
           "id": "p3b1",
-          "text": "Built an offline Malayalam-English chatbot using retrieval-augmented generation (RAG): similarity-based retrieval of relevant knowledge and responses grounds local Llama-3 inference, so answers stay relevant without any cloud API."
+          "text": "Built an offline Malayalam-English chatbot using retrieval-augmented generation (RAG): similarity-based retrieval of relevant knowledge and responses grounds local Llama-3 inference, so answers stay relevant without any cloud API.",
+          "skills": [
+            "RAG",
+            "Llama-3",
+            "Ollama",
+            "Retrieval",
+            "Local LLM inference"
+          ],
+          "tags": [
+            "genai",
+            "rag",
+            "nlp"
+          ]
         },
         {
           "id": "p3b2",
-          "text": "Combined rule-based intent analysis with retrieval and LLM generation in a hybrid design for real-time regional-language messaging."
+          "text": "Combined rule-based intent analysis with retrieval and LLM generation in a hybrid design for real-time regional-language messaging.",
+          "skills": [
+            "Hybrid rule-based + LLM",
+            "Intent analysis"
+          ],
+          "tags": [
+            "genai",
+            "nlp",
+            "hybrid"
+          ]
         }
       ],
       "link": "https://github.com/Aswinpt2004"
@@ -180,20 +542,60 @@
     {
       "id": "p4",
       "name": "FedGraph-Shield: Hierarchical Federated Graph Learning for Financial Fraud Detection",
-      "technologies": ["PyTorch", "Flower", "Graph Neural Networks", "Differential Privacy"],
+      "title": "FedGraph-Shield: Hierarchical Federated Graph Learning for Financial Fraud Detection",
+      "stack": [
+        "PyTorch",
+        "Flower",
+        "Graph Neural Networks",
+        "Differential Privacy"
+      ],
+      "technologies": [
+        "PyTorch",
+        "Flower",
+        "Graph Neural Networks",
+        "Differential Privacy"
+      ],
       "description": "Privacy-preserving fraud detection framework across distributed banking networks.",
       "bullets": [
         {
           "id": "p4b1",
-          "text": "Designed a hierarchical federated graph learning framework allowing distributed banking institutions to collaboratively train a fraud detection model without sharing raw transaction data."
+          "text": "Designed a hierarchical federated graph learning framework allowing distributed banking institutions to collaboratively train a fraud detection model without sharing raw transaction data.",
+          "skills": [
+            "Federated Learning",
+            "Graph Neural Networks",
+            "PyTorch",
+            "Fraud detection"
+          ],
+          "tags": [
+            "ml",
+            "privacy",
+            "graph"
+          ]
         },
         {
           "id": "p4b2",
-          "text": "Modelled financial transactions as directed heterogeneous graphs (customers, merchants, and devices as nodes; payments as edges), enabling detection of ring structures and circular payment chains invisible to tabular approaches."
+          "text": "Modelled financial transactions as directed heterogeneous graphs (customers, merchants, and devices as nodes; payments as edges), enabling detection of ring structures and circular payment chains invisible to tabular approaches.",
+          "skills": [
+            "Heterogeneous graphs",
+            "Graph modelling"
+          ],
+          "tags": [
+            "ml",
+            "graph"
+          ]
         },
         {
           "id": "p4b3",
-          "text": "Coordinated federated aggregation via the Flower framework using a two-tier hierarchical FedAvg strategy with differential privacy composition for formal privacy accounting across communication rounds."
+          "text": "Coordinated federated aggregation via the Flower framework using a two-tier hierarchical FedAvg strategy with differential privacy composition for formal privacy accounting across communication rounds.",
+          "skills": [
+            "Flower",
+            "FedAvg",
+            "Differential Privacy"
+          ],
+          "tags": [
+            "ml",
+            "privacy"
+          ]
         }
       ],
       "link": "https://github.com/Aswinpt2004"
@@ -201,16 +603,39 @@
     {
       "id": "p5",
       "name": "Adaptive Confidence Modeling for SHADER-Based 3D Human Body Shape Estimation",
-      "technologies": ["Python", "PyTorch", "OpenCV", "SMPL"],
+      "title": "Adaptive Confidence Modeling for SHADER-Based 3D Human Body Shape Estimation",
+      "stack": [
+        "Python",
+        "PyTorch",
+        "OpenCV",
+        "SMPL"
+      ],
+      "technologies": [
+        "Python",
+        "PyTorch",
+        "OpenCV",
+        "SMPL"
+      ],
       "description": "Dynamic confidence modeling framework improving 3D human shape reconstruction accuracy.",
       "bullets": [
         {
           "id": "p5b1",
-          "text": "Introduced a dynamic, image-driven confidence model replacing the original global-sigma formulation in the SHADER monocular 3D shape estimation pipeline for loose-clothing scenarios."
-        },
-        {
-          "id": "p5b2",
-          "text": "Achieved 20–25% lower confidence-prediction error on 9,656 dressed-human images, producing more stable SMPL estimation without additional data or architectural changes."
+          "text": "Replaced the global-sigma formulation with a dynamic, image-driven confidence model, achieving 20–25% lower confidence-prediction error on 9,656 images without extra data or architectural changes.",
+          "skills": [
+            "PyTorch",
+            "OpenCV",
+            "SMPL",
+            "Confidence modelling"
+          ],
+          "tags": [
+            "cv",
+            "research",
+            "3d"
+          ],
+          "metrics": [
+            "20–25%",
+            "9,656 images"
+          ]
         }
       ],
       "link": "https://github.com/Aswinpt2004"
@@ -218,16 +643,35 @@
     {
       "id": "p6",
       "name": "Dynamic Connectome Prediction of Reality Monitoring Failure Under Sleep Deprivation",
-      "technologies": ["Python", "PyTorch", "fMRI Preprocessing", "Graph Attention Networks"],
+      "title": "Dynamic Connectome Prediction of Reality Monitoring Failure Under Sleep Deprivation",
+      "stack": [
+        "Python",
+        "PyTorch",
+        "fMRI Preprocessing",
+        "Graph Attention Networks"
+      ],
+      "technologies": [
+        "Python",
+        "PyTorch",
+        "fMRI Preprocessing",
+        "Graph Attention Networks"
+      ],
       "description": "Neuroimaging connectome framework predicting cognitive monitoring failure from resting-state fMRI.",
       "bullets": [
         {
           "id": "p6b1",
-          "text": "Designing a dynamic connectome framework using resting-state fMRI to predict reality monitoring failure before overt behavioural symptoms appear with applications to psychosis-risk and fatigue research."
-        },
-        {
-          "id": "p6b2",
-          "text": "Employing Graph Attention Networks (GATs) to identify informative prefrontal sensory connections associated with sleep-deprivation-induced network instability (currently at the preprocessing and parcellation stage)."
+          "text": "Designing a dynamic connectome framework using resting-state fMRI and Graph Attention Networks to predict reality-monitoring failure before overt behavioural symptoms appear (currently at preprocessing and parcellation stage).",
+          "skills": [
+            "Graph Attention Networks",
+            "fMRI",
+            "PyTorch"
+          ],
+          "tags": [
+            "ml",
+            "research",
+            "graph",
+            "healthcare"
+          ]
         }
       ],
       "link": "https://github.com/Aswinpt2004"
@@ -235,16 +679,37 @@
     {
       "id": "p7",
       "name": "PETZZO: Comprehensive Pet Care Platform",
-      "technologies": ["Django", "HTML", "CSS", "JavaScript", "MySQL"],
+      "title": "PETZZO: Comprehensive Pet Care Platform",
+      "stack": [
+        "Django",
+        "HTML",
+        "CSS",
+        "JavaScript",
+        "MySQL"
+      ],
+      "technologies": [
+        "Django",
+        "HTML",
+        "CSS",
+        "JavaScript",
+        "MySQL"
+      ],
       "description": "Full-stack pet healthcare and service marketplace platform.",
       "bullets": [
         {
           "id": "p7b1",
-          "text": "Built a full-stack platform connecting pet owners with verified hospitals, veterinarians, and pet shops, featuring AI-driven disease prediction, real-time pet tracking, and appointment booking."
-        },
-        {
-          "id": "p7b2",
-          "text": "Implemented pet health record and vaccination management, pet adoption workflows, and streamlined pet shop operations within a single integrated system."
+          "text": "Built a full-stack platform connecting pet owners with hospitals, veterinarians, and pet shops, with AI-driven disease prediction, real-time pet tracking, and appointment booking.",
+          "skills": [
+            "Django",
+            "MySQL",
+            "JavaScript",
+            "HTML",
+            "CSS"
+          ],
+          "tags": [
+            "fullstack",
+            "backend"
+          ]
         }
       ],
       "link": "https://github.com/Aswinpt2004"
@@ -252,17 +717,27 @@
   ],
   "education": [
     {
-      "institution": "Kerala University of Digital Sciences, Innovation and Technology",
-      "degree": "M.Sc. Computer Science",
+      "institution": "Kerala University of Digital Sciences, Innovation and Technology, Thiruvananthapuram",
+      "degree": "M.Sc. Computer Science (Machine Intelligence)",
       "field_of_study": "Machine Intelligence",
+      "start": "2024",
+      "end": "2026",
+      "start_date": "2024",
+      "end_date": "2026",
+      "dates": "2024 - 2026",
       "graduation_year": "2026",
       "location": "Thiruvananthapuram, India",
       "gpa": ""
     },
     {
-      "institution": "College of Applied Science IHRD",
+      "institution": "College of Applied Science IHRD, Kozhikode",
       "degree": "B.Sc. Computer Science",
       "field_of_study": "Computer Science",
+      "start": "2021",
+      "end": "2024",
+      "start_date": "2021",
+      "end_date": "2024",
+      "dates": "2021 - 2024",
       "graduation_year": "2024",
       "location": "Kozhikode, India",
       "gpa": ""

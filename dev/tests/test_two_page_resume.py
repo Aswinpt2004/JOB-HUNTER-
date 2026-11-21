@@ -8,13 +8,17 @@ from src.pdf_builder import render_resume_html, build_pdf_with_xhtml2pdf
 def test_two_page_resume_generation(tmp_path: Path):
     master = load_master_resume()
 
+    exp = [
+        master.experience[0].model_copy(update={"bullets": master.experience[0].bullets[:5]}),
+        master.experience[1].model_copy(update={"bullets": master.experience[1].bullets[:3]})
+    ]
     tailored = TailoredResume(
         contact=master.contact,
         targeted_title="AI/ML & Computer Vision Engineer",
         summary=master.summary,
         highlighted_skills=master.skills,
-        experience=master.experience,
-        projects=master.projects,  # All 4 projects
+        experience=exp,
+        projects=master.projects[:4],  # All 4 projects
         education=master.education,
         certifications=master.certifications
     )

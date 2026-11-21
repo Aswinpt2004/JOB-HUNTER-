@@ -48,7 +48,7 @@ def render_resume_html(tailored: TailoredResume, style: Optional[Dict[str, Any]]
         "heading_space_before": 7.0,
         "heading_space_after": 6.0,
         "spacing_experiences": 6.5,
-        "spacing_projects": 14.5,
+        "spacing_projects": 18.0,
         "bullet_left_pad": 16.0,
         "bullet_text_indent": 10.0,
     }
@@ -145,7 +145,7 @@ def fit_to_two_pages(
         "heading_space_before": 7.0,
         "heading_space_after": 6.0,
         "spacing_experiences": 6.5,
-        "spacing_projects": 14.5,
+        "spacing_projects": 18.0,
         "bullet_left_pad": 16.0,
         "bullet_text_indent": 10.0,
     }
@@ -223,21 +223,23 @@ def fit_to_two_pages(
                         working_tailored.projects[idx].bullets = working_tailored.projects[idx].bullets[:1]
                         break
 
-        elif page_count == 2 and f1 < 0.93:
-            # Page 1 Underfill Expansion
-            if style["spacing_experiences"] < 9.5:
-                style["spacing_experiences"] += 1.0
-                style["heading_space_before"] += 0.5
-            elif style["font_size_body"] < 10.2:
-                style["font_size_body"] += 0.1
+        elif page_count == 2:
+            if f1 < 0.93:
+                # Page 1 Underfill Expansion
+                if style["spacing_experiences"] < 10.0:
+                    style["spacing_experiences"] += 1.0
+                    style["heading_space_before"] += 0.5
+                elif style["font_size_body"] < 10.2:
+                    style["font_size_body"] += 0.1
 
-        elif page_count == 2 and f2 < 0.93:
-            if style["spacing_projects"] < 17.5:
-                style["spacing_projects"] += 1.0
-            elif style["font_size_body"] < 10.2 and f1 < 0.98:
-                style["font_size_body"] += 0.1
-            else:
-                style["spacing_projects"] += 0.5
+            if f2 < 0.93:
+                # Page 2 Underfill Expansion
+                if style["spacing_projects"] < 34.0:
+                    style["spacing_projects"] += 2.0
+                elif style["font_size_body"] < 10.2 and f1 < 0.98:
+                    style["font_size_body"] += 0.1
+                else:
+                    style["spacing_projects"] += 1.0
 
     if not (0.93 <= best_fill["page1"] <= 1.00 and 0.93 <= best_fill["page2"] <= 1.00):
         layout_warning = True

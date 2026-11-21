@@ -78,15 +78,16 @@ def tailor_resume_for_job(job: Job, master_dict: Optional[Dict[str, Any]] = None
     lens_cfg = ROLE_LENS_CONFIG.get(role_lens, ROLE_LENS_CONFIG["Generic ML / Data Science"])
 
     # 1. Contact info
-    contact_dict = master.get("contact", {})
+    contact_dict = master.get("contact") or master.get("basics", {})
+    links_dict = contact_dict.get("links", {})
     contact = ResumeContactInfo(
         name=contact_dict.get("name", "Aswin P T"),
-        email=contact_dict.get("email", "aswinpt2004@gmail.com"),
+        email=contact_dict.get("email", "aswinsureshpt@gmail.com"),
         phone=contact_dict.get("phone", "+91 88913 81713"),
         location=contact_dict.get("location", "Thiruvananthapuram, Kerala, India"),
-        linkedin=contact_dict.get("linkedin", "https://www.linkedin.com/in/aswinpt2004"),
-        github=contact_dict.get("github", "https://github.com/Aswinpt2004"),
-        portfolio=contact_dict.get("portfolio", "https://codedbyaswinpt.vercel.app/")
+        linkedin=contact_dict.get("linkedin") or links_dict.get("linkedin", "https://www.linkedin.com/in/aswinpt2004"),
+        github=contact_dict.get("github") or links_dict.get("github", "https://github.com/Aswinpt2004"),
+        portfolio=contact_dict.get("portfolio") or links_dict.get("portfolio", "https://codedbyaswinpt.vercel.app/")
     )
 
     # 2. Headline
@@ -125,6 +126,10 @@ def tailor_resume_for_job(job: Job, master_dict: Optional[Dict[str, Any]] = None
         for b in bullet_objs:
             if b not in ordered_bullets:
                 ordered_bullets.append(b)
+
+        # Select top prioritized bullets for exact Page 1 fit
+        max_bullets = 4 if "Quantumweave" in comp_name else 2
+        ordered_bullets = ordered_bullets[:max_bullets]
 
         dates_str = exp.get("dates") or f"{exp.get('start_date', '')} - {exp.get('end_date', '')}".strip(" -")
         tailored_exp.append(ResumeExperienceItem(
@@ -178,6 +183,9 @@ def tailor_resume_for_job(job: Job, master_dict: Optional[Dict[str, Any]] = None
                 dates=p.get("dates", ""),
                 bullets=bullets
             ))
+
+    # Keep top 5 prioritized projects for exact Page 2 fit
+    tailored_projects = tailored_projects[:5]
 
     # 7. Education
     education = [ResumeEducationItem(**ed) for ed in master.get("education", [])]

@@ -150,6 +150,10 @@ def tailor_experience(
             if b not in ordered_bullets:
                 ordered_bullets.append(b)
 
+        # Select top prioritized bullets for exact Page 1 fit
+        max_bullets = 5 if "Quantumweave" in exp.company else 3
+        ordered_bullets = ordered_bullets[:max_bullets]
+
         tailored_exp.append(ResumeExperience(
             company=exp.company,
             role=exp.role,
