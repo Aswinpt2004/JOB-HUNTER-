@@ -31,15 +31,22 @@ def _estimate_tokens(text: str) -> int:
     return max(1, len(text) // 4)
 
 
-def generate(prompt: str, json_mode: bool = False, max_retries: int = 2, backoff_base: float = 2.0) -> str:
+def generate(
+    prompt: str,
+    json_mode: bool = False,
+    max_retries: int = 2,
+    backoff_base: float = 2.0,
+    max_output_tokens: Optional[int] = None
+) -> str:
     """
     Single unified function for all LLM calls with strict anti-waste guardrails:
     1. Caches responses by SHA-256 hash in SQLite (never calls LLM twice for same prompt).
     2. Enforces daily request and token budgets from config.yaml to prevent quota exhaustion.
     3. Paces requests with a minimum interval between calls to keep strictly within RPM limits.
     4. Truncates overly long prompt input text to eliminate wasted tokens.
-    5. Tracks daily token consumption in SQLite for full visibility.
-    6. Fail-fast error handling: stops immediately if credentials, files, or quotas fail.
+    5. Enforces max_output_tokens to prevent runaway token usage.
+    6. Tracks daily token consumption in SQLite for full visibility.
+    7. Fail-fast error handling: stops immediately if credentials, files, or quotas fail.
     """
     global _last_live_call_timestamp
 
@@ -83,7 +90,7 @@ def generate(prompt: str, json_mode: bool = False, max_retries: int = 2, backoff
     can_proceed, reason = budget_governor.check_preflight(
         model=primary_model,
         estimated_prompt_tokens=_estimate_tokens(prompt),
-        estimated_completion_tokens=500
+        estimated_completion_tokens=max_output_tokens or 500
     )
     if not can_proceed:
         msg = f"[QUOTA GUARD] {reason}"
@@ -111,6 +118,8 @@ def generate(prompt: str, json_mode: bool = False, max_retries: int = 2, backoff
         generation_config = {}
         if json_mode:
             generation_config["response_mime_type"] = "application/json"
+        if max_output_tokens:
+            generation_config["max_output_tokens"] = max_output_tokens
 
         try:
             model = genai.GenerativeModel(

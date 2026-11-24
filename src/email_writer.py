@@ -181,7 +181,7 @@ def generate_application_email(
     )
 
     try:
-        raw_res = generate(rendered_prompt, json_mode=True)
+        raw_res = generate(rendered_prompt, json_mode=True, max_output_tokens=350)
         data = json.loads(raw_res)
         subject = data.get("subject", "").strip() or default_subject
         body = data.get("body", "").strip() or default_body

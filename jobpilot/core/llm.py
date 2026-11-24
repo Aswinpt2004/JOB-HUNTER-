@@ -37,7 +37,8 @@ def generate(
     backoff_base: float = 2.0,
     run_id: Optional[int] = None,
     outreach_id: Optional[int] = None,
-    stage: str = "generate"
+    stage: str = "generate",
+    max_output_tokens: Optional[int] = None
 ) -> str:
     """
     Unified LLM call with strict anti-waste guardrails:
@@ -45,8 +46,9 @@ def generate(
     2. Enforces daily request and token budgets aligned to Pacific midnight.
     3. Paces requests with min_seconds_between_calls (< 15 RPM).
     4. Truncates overly long prompt input.
-    5. Tracks daily token consumption in llm_budget and audits in llm_calls.
-    6. Automatic fallback between flash models.
+    5. Enforces max_output_tokens limit to prevent token waste.
+    6. Tracks daily token consumption in llm_budget and audits in llm_calls.
+    7. Automatic fallback between flash models.
     """
     max_chars = settings.llm_max_input_characters
     if len(prompt) > max_chars + 1000:
@@ -81,7 +83,7 @@ def generate(
     can_proceed, reason = budget_governor.check_preflight(
         model=primary_model,
         estimated_prompt_tokens=_estimate_tokens(prompt),
-        estimated_completion_tokens=500
+        estimated_completion_tokens=max_output_tokens or 500
     )
     if not can_proceed:
         msg = f"[QUOTA GUARD] {reason}"
@@ -109,6 +111,8 @@ def generate(
         generation_config = {}
         if json_mode:
             generation_config["response_mime_type"] = "application/json"
+        if max_output_tokens:
+            generation_config["max_output_tokens"] = max_output_tokens
 
         for attempt in range(max_retries + 1):
             try:
