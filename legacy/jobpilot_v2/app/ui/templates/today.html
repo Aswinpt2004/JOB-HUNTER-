@@ -41,13 +41,20 @@
         Automatically tailors exact 2-page PDFs, composes humble cold emails, and saves ready-to-review drafts directly in your <strong>Gmail Drafts folder</strong>. You retain 100% control to review and click Send.
       </p>
     </div>
-    <form method="POST" action="/api/draft-all-gmail">
-      <input type="hidden" name="min_score" value="75.0">
-      <input type="hidden" name="limit" value="30">
-      <button type="submit" class="btn btn-primary" style="background: linear-gradient(135deg, #a855f7, #6366f1); border:none; padding:0.65rem 1.25rem; font-weight:700;" onclick="return confirm('Start 1-click batch: tailor 2-page resumes and save cold emails into your Gmail Drafts folder for all matching roles with score >= 75%?');">
-        ⚡ 1-Click Draft to Gmail (Score ≥ 75)
-      </button>
-    </form>
+    <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+      <form method="POST" action="/api/draft-all-gmail">
+        <input type="hidden" name="min_score" value="75.0">
+        <input type="hidden" name="limit" value="30">
+        <button type="submit" class="btn btn-primary" style="background: linear-gradient(135deg, #a855f7, #6366f1); border:none; padding:0.65rem 1.25rem; font-weight:700;" onclick="return confirm('Start 1-click batch: tailor 2-page resumes and save cold emails into your Gmail Drafts folder for all matching roles with score >= 75%?');">
+          ⚡ 1-Click Draft to Gmail (Score ≥ 75)
+        </button>
+      </form>
+      <form method="POST" action="/api/reconcile-gmail">
+        <button type="submit" class="btn btn-secondary" style="padding:0.65rem 1rem;">
+          ↻ Sync Gmail Status
+        </button>
+      </form>
+    </div>
   </div>
 </div>
 
@@ -97,6 +104,9 @@
               <span class="badge badge-purple">ATS Assist</span>
               {% else %}
               <span class="badge badge-emerald">Apply Packet</span>
+              {% endif %}
+              {% if j.app_status == 'drafted_gmail' %}
+              <span class="badge badge-purple" style="font-size:0.65rem;">In Gmail Drafts</span>
               {% endif %}
             </td>
             <td>

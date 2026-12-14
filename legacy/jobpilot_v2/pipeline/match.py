@@ -87,24 +87,39 @@ def are_skills_equivalent(skill1: str, skill2: str) -> bool:
 
 NON_TECH_TITLES: List[str] = [
     "sales", "marketing", "recruiter", "talent acquisition", "hr ", "hr-", "human resource",
-    "accountant", "accounting", "finance", "graphic designer", "video editor", "academic counsellor",
-    "counsellor", "content writer", "copywriter", "draughtsman", "telecaller", "telesales",
-    "occupational health", "safety specialist", "iso 45001", "nurse", "medical", "legal", "lawyer",
-    "civil", "mechanical", "electrical site", "customer support", "customer care", "bpo", "call center",
-    "operations executive", "admin executive", "office assistant", "receptionist", "business development",
-    "bde", "procurement", "supply chain", "logistics", "cook", "chef", "driver", "security guard",
-    "housekeeping", "storekeeper", "delivery"
+    "accountant", "accounting", "finance", "finops", "auditor", "insurance", "graphic designer",
+    "video editor", "academic counsellor", "counsellor", "content writer", "copywriter",
+    "draughtsman", "telecaller", "telesales", "occupational health", "safety specialist",
+    "iso 45001", "nurse", "legal", "lawyer", "civil", "mechanical", "electrical site",
+    "customer support", "customer care", "bpo", "call center", "operations executive",
+    "admin executive", "office assistant", "receptionist", "business development", "bde",
+    "procurement", "supply chain", "logistics", "cook", "chef", "driver", "security guard",
+    "housekeeping", "storekeeper", "delivery", "odoo", "erp", "sap ", "salesforce",
+    "wordpress", "php", "laravel", "shopify", "qa automation", "qa engineer", "software qa",
+    "performance test", "manual test", "market research", "seo ", "digital marketing",
+    "react native", "flutter", "ios developer", "android developer", "project coordinator",
+    "scrum master", "product manager", "project manager", "database engineer", "data base engineer",
+    "walk in drive", "walk-in"
 ]
 
-CORE_TECH_MARKERS: List[str] = [
-    "machine learning", "deep learning", "ai ", "ai-", "/ai", "(ai)", "artificial intelligence",
-    "data scientist", "data science", "data analyst", "data engineer", "computer vision", "opencv",
-    "nlp", "natural language", "llm", "genai", "generative ai", "rag", "pytorch", "tensorflow",
-    "software engineer", "software developer", "python developer", "python engineer", "python backend",
-    "backend developer", "backend engineer", "full stack", "fullstack", "developer", "programmer",
-    "algorithm", "neural", "yolo", "fastapi", "django", "flask", "research intern", "ai intern",
-    "ml intern", "data intern", "software intern", "technical consultant"
+TITLE_AI_PATTERNS: List[str] = [
+    r'\bcomputer\s+vision\b', r'\bopencv\b', r'\byolo\b', r'\bobject\s+detection\b',
+    r'\bgenai\b', r'\bgenerative\s+ai\b', r'\bapplied\s+ai\b', r'\bllm\b', r'\brag\b', r'\bagentic\b',
+    r'\bmachine\s+learning\b', r'\bdeep\s+learning\b', r'\bdata\s+scientist\b', r'\bdata\s+science\b',
+    r'\bresearch\s+engineer\b', r'\bresearch\s+assistant\b', r'\bhealthcare\s+ai\b', r'\bmedical\s+imaging\b',
+    r'\bdocument\s+ai\b', r'\bocr\b', r'\bfederated\s+learning\b', r'\bgraph\s+neural\b',
+    r'\bai\s*/?\s*ml\b', r'\bml\s*/?\s*ai\b', r'\bai\s+engineer\b', r'\bml\s+engineer\b',
+    r'\bai\s+intern\b', r'\bml\s+intern\b', r'\bai\s+developer\b', r'\bai\s+researcher\b',
+    r'\bpython\s+developer\b', r'\bpython\s+engineer\b', r'\bpython\s+backend\b', r'\bfastapi\b',
+    r'\bartificial\s+intelligence\b'
 ]
+
+
+def _has_word(text: str, terms: List[str]) -> bool:
+    for t in terms:
+        if re.search(r'\b' + re.escape(t) + r'\b', text):
+            return True
+    return False
 
 
 def classify_role_tier_and_lens(title: str, description: str = "") -> Tuple[str, str]:
@@ -112,45 +127,41 @@ def classify_role_tier_and_lens(title: str, description: str = "") -> Tuple[str,
     t_clean = f"{title} {description}".lower()
     title_low = title.lower()
 
-    # 1. Reject explicit non-technical titles
+    # 1. Reject explicit non-target / non-AI titles
     for neg in NON_TECH_TITLES:
         if neg in title_low:
-            return "reject", "Non-Technical / Irrelevant"
+            return "reject", "Non-Target / Irrelevant"
 
-    # 2. Gate: Job MUST have at least one technical marker in title or description
-    has_tech_marker = any(m in title_low or m in t_clean for m in CORE_TECH_MARKERS)
-    if not has_tech_marker:
-        return "reject", "Non-Technical / Irrelevant"
+    # 2. Gate: Title itself MUST indicate AI / ML / CV / GenAI / Data Science / Research / Python
+    #    (Prevents company boilerplate like "we are an AI company" from matching non-AI roles)
+    if not any(re.search(pat, title_low) for pat in TITLE_AI_PATTERNS):
+        return "reject", "Non-Target / Irrelevant"
 
-    # Computer Vision / Drone / Surveillance Lens
-    if any(k in t_clean for k in ["computer vision", "opencv", "yolo", "rt-detr", "tracking", "bytetrack", "drone", "uav", "surveillance", "video analytics", "image processing", "csrnet"]):
+    # Tier A1: Computer Vision / Drone / Aerial / Surveillance / Robotics / Geospatial
+    if _has_word(t_clean, ["computer vision", "opencv", "yolo", "rt-detr", "rf-detr", "object detection", "bytetrack", "drone", "uav", "aerial", "surveillance", "video analytics", "image processing", "geospatial", "robotics"]):
         return "Tier A", "Computer Vision / Drone / Aerial Perception"
 
-    # LLM / RAG / Agentic AI Lens
-    if any(k in t_clean for k in ["llm", "rag", "retrieval augmented", "langchain", "llamaindex", "gemini", "agentic", "agent", "prompt engineering", "vector database", "chromadb"]):
+    # Tier A2: Applied AI / GenAI / RAG / Agents
+    if _has_word(t_clean, ["llm", "rag", "retrieval augmented", "langchain", "llamaindex", "gemini", "agentic", "ai agent", "genai", "generative ai", "applied ai", "vlm", "multimodal"]):
         return "Tier A", "LLM Applications / RAG / Agentic AI"
 
-    # Document AI / OCR Lens
-    if any(k in t_clean for k in ["ocr", "document ai", "idp", "document extraction", "tesseract", "layoutlm"]):
-        return "Tier B", "Document AI / OCR / Information Extraction"
+    # Tier A3: Healthcare AI / MedTech / Document Extraction
+    if _has_word(t_clean, ["healthcare ai", "medical imaging", "clinical ai", "fmri", "medtech", "radiology", "ocr", "document ai", "idp", "document extraction", "medical report"]):
+        return "Tier A", "Document AI / OCR / Information Extraction"
 
-    # Federated / GNN Lens
-    if any(k in t_clean for k in ["federated learning", "gnn", "graph neural", "flower", "graph ml"]):
-        return "Tier B", "Federated Learning / Graph Neural Networks"
+    # Tier A4: Research Engineer / AI Labs / Federated / GNN / Fraud
+    if _has_word(t_clean, ["research engineer", "research assistant", "federated learning", "gnn", "graph neural", "flower", "graph ml", "fraud detection"]):
+        return "Tier A", "Federated Learning / Graph Neural Networks"
 
-    # Python Backend / FastAPI Lens
-    if any(k in t_clean for k in ["fastapi", "python backend", "backend developer", "python developer", "django", "rest api", "python"]):
-        return "Tier C", "Python Backend / FastAPI / Scalable Systems"
-
-    # General Machine Learning / AI
-    if any(k in t_clean for k in ["machine learning", "deep learning", "ai engineer", "data science", "pytorch", "tensorflow", "data scientist", "data analyst"]):
+    # Tier B: Junior ML Engineer / Associate Data Scientist
+    if _has_word(t_clean, ["machine learning", "deep learning", "ai engineer", "ml engineer", "associate ml", "junior ai", "data science", "pytorch", "tensorflow", "data scientist", "associate data scientist", "ai/ml", "ml/ai"]):
         return "Tier B", "Generic ML / Data Science"
 
-    # Check title explicitly
-    if any(m in title_low for m in ["developer", "engineer", "programmer", "analyst"]):
-        return "Tier C", "Generic ML / Data Science"
+    # Tier C: Python Backend / FastAPI
+    if _has_word(title_low, ["fastapi", "python backend", "python developer", "python engineer"]):
+        return "Tier C", "Python Backend / FastAPI / Scalable Systems"
 
-    return "reject", "Non-Technical / Irrelevant"
+    return "Tier B", "Generic ML / Data Science"
 
 
 def calculate_match_score(

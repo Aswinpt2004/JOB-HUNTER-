@@ -6,8 +6,13 @@
 {% block content %}
 <div class="card">
   <div class="card-title">
-    <span>Sent Outreach History ({{ sent_items|length }})</span>
-    <span class="badge badge-emerald">Gmail SMTP (SSL:465) Audit Trail</span>
+    <span>Outreach & Gmail Drafts ({{ sent_items|length }})</span>
+    <div style="display:flex; gap:0.5rem; align-items:center;">
+      <span class="badge badge-emerald">Gmail Ground Truth Synced</span>
+      <form method="POST" action="/api/reconcile-gmail" style="margin:0;">
+        <button type="submit" class="btn btn-secondary btn-sm">↻ Sync Gmail Now</button>
+      </form>
+    </div>
   </div>
 
   {% if sent_items %}
@@ -28,7 +33,7 @@
         {% for item in sent_items %}
         <tr>
           <td style="font-size:0.8rem; color:var(--text-secondary); white-space:nowrap;">
-            {{ item.sent_at or item.applied_at }}
+            {{ item.sent_at or item.drafted_at or '-' }}
           </td>
           <td>
             <div style="font-weight:600; color:#fff;">{{ item.title }}</div>
@@ -44,7 +49,13 @@
             <span class="badge badge-blue">{{ item.route }}</span>
           </td>
           <td>
+            {% if item.status == 'drafted_gmail' %}
+            <span class="badge badge-purple">In Gmail Drafts</span>
+            {% elif item.status in ['sent', 'sent_detected', 'emailed', 'applied', 'replied'] %}
             <span class="badge badge-emerald">{{ item.status }}</span>
+            {% else %}
+            <span class="badge badge-gray">{{ item.status }}</span>
+            {% endif %}
           </td>
           <td>
             {% if item.resume_path %}

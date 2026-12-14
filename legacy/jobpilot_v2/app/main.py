@@ -12,7 +12,7 @@ from jobpilot.core.config import settings
 from jobpilot.core.db import (
     get_connection, get_all_jobs, get_job, get_pipeline_counts,
     get_all_answers, get_missing_answers_count, get_recent_runs,
-    get_today_llm_usage
+    get_today_llm_usage, get_hiring_companies
 )
 from jobpilot.core.scheduler import start_scheduler, stop_scheduler
 from jobpilot.app.api import api_router
@@ -61,7 +61,7 @@ def page_today(request: Request):
 
     with get_connection() as conn:
         cursor = conn.cursor()
-        cursor.execute("SELECT COUNT(*) FROM jobs WHERE is_active = 1")
+        cursor.execute("SELECT COUNT(*) FROM jobs WHERE is_active = 1 AND (source IS NULL OR source != 'company_profile')")
         total_jobs = cursor.fetchone()[0]
 
         cursor.execute("""
@@ -69,18 +69,18 @@ def page_today(request: Request):
                    a.status as app_status, a.match_score, a.route, a.id as application_id
             FROM jobs j
             LEFT JOIN applications a ON j.id = a.job_id
-            WHERE a.status = 'drafted'
+            WHERE a.status IN ('drafted', 'drafted_gmail')
             ORDER BY a.match_score DESC
-            LIMIT 10
+            LIMIT 15
         """)
         pending_jobs = [dict(r) for r in cursor.fetchall()]
 
     stats = {
         "total_jobs": total_jobs,
         "active_jobs": total_jobs,
-        "drafted_count": counts.get("drafted", 0),
+        "drafted_count": counts.get("drafted", 0) + counts.get("drafted_gmail", 0),
         "approved_count": counts.get("approved", 0),
-        "applied_count": counts.get("applied", 0) + counts.get("emailed", 0) + counts.get("sent", 0),
+        "applied_count": counts.get("applied", 0) + counts.get("emailed", 0) + counts.get("sent", 0) + counts.get("sent_detected", 0),
         "replied_count": counts.get("replied", 0) + counts.get("interview", 0),
         "sent_today": sent_today
     }
@@ -105,17 +105,26 @@ def page_discover(
     search: Optional[str] = Query(None),
     location: Optional[str] = Query(None),
     apply_kind: Optional[str] = Query(None),
-    status: Optional[str] = Query(None)
+    has_email: Optional[str] = Query(None),
+    status: Optional[str] = Query(None),
+    show_all: Optional[str] = Query(None)
 ):
     page_size = 25
     offset = (page - 1) * page_size
+
+    has_email_bool = True if has_email == "yes" else (False if has_email == "no" else None)
+    target_fit_only = show_all != "1"
 
     jobs, total_count = get_all_jobs(
         limit=page_size,
         offset=offset,
         status=status,
         apply_kind=apply_kind,
-        search=search
+        search=search,
+        location=location,
+        has_email=has_email_bool,
+        exclude_company_profiles=True,
+        target_fit_only=target_fit_only
     )
     total_pages = max(1, math.ceil(total_count / page_size))
 
@@ -132,7 +141,9 @@ def page_discover(
                 "search": search,
                 "location": location,
                 "apply_kind": apply_kind,
-                "status": status
+                "has_email": has_email,
+                "status": status,
+                "show_all": show_all
             }
         }
     )
@@ -203,27 +214,21 @@ def page_pipeline(request: Request):
 
 
 @app.get("/companies", response_class=HTMLResponse)
-def page_companies(request: Request):
-    with get_connection() as conn:
-        cursor = conn.cursor()
-        cursor.execute("SELECT * FROM companies ORDER BY tier ASC, name ASC")
-        companies = [dict(r) for r in cursor.fetchall()]
-        for c in companies:
-            import json
-            try:
-                c["field_tags"] = json.loads(c.get("field_tags") or "[]")
-            except Exception:
-                c["field_tags"] = []
-
-            cursor.execute("SELECT email, name, role, domain_mx_valid FROM contacts WHERE company_id = ?", (c["id"],))
-            c["contacts"] = [dict(ct) for ct in cursor.fetchall()]
+def page_companies(
+    request: Request,
+    filter: str = Query("hiring_email"),
+    search: Optional[str] = Query(None)
+):
+    companies = get_hiring_companies(filter_mode=filter, search=search)
 
     return templates.TemplateResponse(
         request=request,
         name="companies.html",
         context={
             "active_page": "companies",
-            "companies": companies
+            "companies": companies,
+            "filter_mode": filter,
+            "search": search or ""
         }
     )
 
@@ -233,12 +238,16 @@ def page_outbox(request: Request):
     with get_connection() as conn:
         cursor = conn.cursor()
         cursor.execute("""
-            SELECT a.id, a.sent_at, a.applied_at, a.recipient_email, a.email_subject,
-                   a.route, a.status, a.resume_path, j.title, j.company
-            FROM applications a
-            JOIN jobs j ON a.job_id = j.id
-            WHERE a.status IN ('sent', 'emailed', 'applied')
-            ORDER BY COALESCE(a.sent_at, a.applied_at) DESC
+            SELECT o.id, o.drafted_at, o.sent_at, o.contact_email as recipient_email,
+                   o.email_subject, o.mode as route, o.status, o.resume_path,
+                   COALESCE(j.title, 'Speculative Cold Outreach') as title,
+                   COALESCE(j.company, c.name, 'Target Company') as company,
+                   j.id as job_id
+            FROM outreach o
+            LEFT JOIN jobs j ON o.job_id = j.id
+            LEFT JOIN companies c ON o.company_id = c.id
+            WHERE o.status IN ('drafted_gmail', 'sent_detected', 'sent', 'emailed', 'applied', 'replied')
+            ORDER BY COALESCE(o.sent_at, o.drafted_at, o.updated_at) DESC
         """)
         sent_items = [dict(r) for r in cursor.fetchall()]
         for s in sent_items:

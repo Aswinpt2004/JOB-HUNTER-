@@ -21,12 +21,23 @@ HIGH_EXP_PATTERNS = [
     r'\b([3-9]|1[0-9])\s*to\s*[0-9]+\s*(years?|yrs?)\b'
 ]
 
+HEAVY_CLOUD_MLOPS_TITLES = [
+    r'\bmlops\b', r'\bdevops\b', r'\bsre\b', r'\bsite\s+reliability\b',
+    r'\bcloud\s+engineer\b', r'\bkubernetes\b', r'\bplatform\s+engineer\b',
+    r'\binfrastructure\s+engineer\b'
+]
+
+HEAVY_CLOUD_MLOPS_DESC = [
+    r'\bkubernetes\b', r'\beks\b', r'\baks\b', r'\bterraform\b', r'\bhelm\b',
+    r'\baws\s+sagemaker\b', r'\bazure\s+ml\s+pipelines?\b'
+]
+
 
 def prescreen_job(title: str, description: str = "") -> Dict[str, Any]:
     """
     Zero-token fast rule-based prescreen.
-    Disqualifies senior, architect, staff, or 3+ year roles.
-    Allows fresher, 0-1 yr, junior, trainee, associate, intern, or entry roles.
+    Disqualifies senior, architect, staff, 3+ year roles, and heavy Cloud/MLOps roles.
+    Allows fresher, 0-2 yr, junior, trainee, associate, intern, or entry AI/ML/CV/GenAI roles.
     """
     title_lower = title.lower()
     desc_lower = description.lower() if description else ""
@@ -34,24 +45,38 @@ def prescreen_job(title: str, description: str = "") -> Dict[str, Any]:
     # 1. Senior title checks
     for pat in SENIOR_TITLES:
         if re.search(pat, title_lower):
-            # If title also explicitly says intern or trainee (rare edge case), allow
             if not any(re.search(f, title_lower) for f in [r'\bintern\b', r'\btrainee\b']):
                 return {
                     "eligible": False,
                     "reason": f"Senior title detected: {pat}"
                 }
 
-    # 2. Check for explicit fresher indicators
+    # 2. Heavy Cloud / MLOps title rejection
+    for pat in HEAVY_CLOUD_MLOPS_TITLES:
+        if re.search(pat, title_lower):
+            return {
+                "eligible": False,
+                "reason": f"Heavy Cloud/MLOps role avoided: {pat}"
+            }
+
+    # 3. Heavy Cloud / MLOps description rejection (2+ infra/cloud pipeline markers)
+    cloud_hits = sum(1 for pat in HEAVY_CLOUD_MLOPS_DESC if re.search(pat, desc_lower[:3000]))
+    if cloud_hits >= 2 and not any(re.search(f, title_lower) for f in [r'\bintern\b', r'\bjunior\b', r'\bfresher\b']):
+        return {
+            "eligible": False,
+            "reason": "Heavy AWS/Azure/Kubernetes MLOps pipeline role avoided"
+        }
+
+    # 4. Check for explicit fresher indicators
     for f in FRESHER_MARKERS:
         if re.search(f, title_lower):
             return {"eligible": True, "reason": f"Fresher title marker: {f}"}
 
-    # 3. Check for high experience requirements in description
+    # 5. Check for high experience requirements in description
     for pat in HIGH_EXP_PATTERNS:
         match = re.search(pat, desc_lower[:3000])
         if match:
-            # If description explicitly says "0-1 year" or "freshers can apply", allow
-            if re.search(r'\b(freshers?|0\s*-\s*1\s*years?)\b', desc_lower[:3000]):
+            if re.search(r'\b(freshers?|0\s*-\s*1\s*years?|0\s*-\s*2\s*years?)\b', desc_lower[:3000]):
                 return {"eligible": True, "reason": "Fresher clause supersedes experience text"}
             return {
                 "eligible": False,

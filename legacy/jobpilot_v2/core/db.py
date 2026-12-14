@@ -605,7 +605,11 @@ def get_all_jobs(
     apply_kind: Optional[str] = None,
     source: Optional[str] = None,
     search: Optional[str] = None,
+    location: Optional[str] = None,
+    has_email: Optional[bool] = None,
     min_score: Optional[float] = None,
+    exclude_company_profiles: bool = True,
+    target_fit_only: bool = False,
     db_path: Optional[Path] = None
 ) -> Tuple[List[Dict[str, Any]], int]:
     query = """
@@ -613,19 +617,38 @@ def get_all_jobs(
                a.route, a.applied_at, a.sent_at, a.cover_note
         FROM jobs j
         LEFT JOIN applications a ON j.id = a.job_id
-        WHERE 1=1
+        WHERE j.is_active = 1
     """
     params: List[Any] = []
 
+    if exclude_company_profiles:
+        query += " AND (j.source IS NULL OR j.source != 'company_profile')"
+
     if status:
-        query += " AND a.status = ?"
-        params.append(status)
+        if status == "drafted":
+            query += " AND a.status IN ('drafted', 'drafted_gmail')"
+        else:
+            query += " AND a.status = ?"
+            params.append(status)
     if apply_kind:
-        query += " AND j.apply_kind = ?"
-        params.append(apply_kind)
+        if apply_kind == "ats_greenhouse":
+            query += " AND (j.apply_kind = 'ats_greenhouse' OR j.source = 'greenhouse')"
+        elif apply_kind == "ats_lever":
+            query += " AND (j.apply_kind = 'ats_lever' OR j.source = 'lever')"
+        else:
+            query += " AND j.apply_kind = ?"
+            params.append(apply_kind)
     if source:
-        query += " AND j.source_names LIKE ?"
-        params.append(f'%"{source}"%')
+        query += " AND (j.source = ? OR j.source_names LIKE ?)"
+        params.extend([source, f'%"{source}"%'])
+    if location:
+        query += " AND (LOWER(j.location) LIKE ? OR LOWER(COALESCE(j.city_norm, '')) LIKE ?)"
+        loc_q = f"%{location.lower()}%"
+        params.extend([loc_q, loc_q])
+    if has_email is True:
+        query += " AND j.recruiter_email IS NOT NULL AND j.recruiter_email != ''"
+    elif has_email is False:
+        query += " AND (j.recruiter_email IS NULL OR j.recruiter_email = '')"
     if min_score is not None:
         query += " AND a.match_score >= ?"
         params.append(min_score)
@@ -634,18 +657,37 @@ def get_all_jobs(
         s = f"%{search}%"
         params.extend([s, s, s])
 
-    # Get total count
-    count_query = f"SELECT COUNT(*) FROM ({query}) AS sub"
+    query += """
+        ORDER BY
+            CASE WHEN a.match_score IS NOT NULL THEN 0 ELSE 1 END,
+            a.match_score DESC,
+            CASE WHEN j.recruiter_email IS NOT NULL AND j.recruiter_email != '' THEN 0 ELSE 1 END,
+            j.first_seen DESC
+    """
+
     with get_connection(db_path) as conn:
         cursor = conn.cursor()
-        cursor.execute(count_query, params)
-        total = cursor.fetchone()[0]
-
-        query += " ORDER BY j.first_seen DESC LIMIT ? OFFSET ?"
-        params.extend([limit, offset])
         cursor.execute(query, params)
-        rows = [dict(r) for r in cursor.fetchall()]
-        return rows, total
+        all_rows = [dict(r) for r in cursor.fetchall()]
+
+    if target_fit_only:
+        from jobpilot.pipeline.prescreen import prescreen_job
+        from jobpilot.pipeline.match import classify_role_tier_and_lens
+        filtered_rows = []
+        for r in all_rows:
+            pre = prescreen_job(r.get("title") or "", r.get("description") or "")
+            if not pre["eligible"]:
+                continue
+            tier, lens = classify_role_tier_and_lens(r.get("title") or "", r.get("description") or "")
+            if tier == "reject":
+                continue
+            r["computed_tier"] = tier
+            r["computed_lens"] = lens
+            filtered_rows.append(r)
+        all_rows = filtered_rows
+
+    total = len(all_rows)
+    return all_rows[offset:offset + limit], total
 
 
 # --- Application & Status History ---
@@ -753,7 +795,151 @@ def get_pipeline_counts(db_path: Optional[Path] = None) -> Dict[str, int]:
         cursor = conn.cursor()
         cursor.execute("SELECT status, COUNT(*) as c FROM applications GROUP BY status")
         counts = {r["status"]: r["c"] for r in cursor.fetchall()}
+        # Merge outreach statuses so Gmail-reconciled states are reflected
+        cursor.execute("SELECT status, COUNT(*) as c FROM outreach GROUP BY status")
+        for r in cursor.fetchall():
+            st = r["status"]
+            counts[st] = max(counts.get(st, 0), r["c"])
         return counts
+
+
+def get_hiring_companies(
+    filter_mode: str = "hiring_email",
+    search: Optional[str] = None,
+    db_path: Optional[Path] = None
+) -> List[Dict[str, Any]]:
+    """
+    Returns companies enriched with real hiring signals, active open jobs,
+    verified HR emails (from contacts + jobs.recruiter_email), and cold outreach status.
+    filter_mode:
+      - 'hiring_email': Companies that are hiring AND have at least 1 HR email (ready for cold mail)
+      - 'hiring_all': All hiring companies (open jobs or Tier A/B/C)
+      - 'all': All companies in DB
+    """
+    with get_connection(db_path) as conn:
+        cursor = conn.cursor()
+        cursor.execute("SELECT * FROM companies ORDER BY company_score DESC, name ASC")
+        raw_companies = [dict(r) for r in cursor.fetchall()]
+
+        # Preload active real jobs grouped by normalized company name and company_id
+        cursor.execute("""
+            SELECT id, title, company, company_id, location, recruiter_email, apply_url, url, source
+            FROM jobs
+            WHERE is_active = 1 AND (source IS NULL OR source != 'company_profile')
+        """)
+        jobs_by_cid: Dict[int, List[Dict[str, Any]]] = {}
+        jobs_by_name: Dict[str, List[Dict[str, Any]]] = {}
+        for j in cursor.fetchall():
+            jd = dict(j)
+            if jd["company_id"]:
+                jobs_by_cid.setdefault(jd["company_id"], []).append(jd)
+            cname = (jd["company"] or "").strip().lower()
+            if cname:
+                jobs_by_name.setdefault(cname, []).append(jd)
+
+        # Preload contacts by company_id
+        cursor.execute("SELECT company_id, email, name, role, domain_mx_valid FROM contacts WHERE company_id IS NOT NULL")
+        contacts_by_cid: Dict[int, List[Dict[str, Any]]] = {}
+        for ct in cursor.fetchall():
+            contacts_by_cid.setdefault(ct["company_id"], []).append(dict(ct))
+
+        # Preload signals by company_id
+        cursor.execute("SELECT company_id, signal_type, value FROM company_signals")
+        signals_by_cid: Dict[int, List[Dict[str, Any]]] = {}
+        for sg in cursor.fetchall():
+            signals_by_cid.setdefault(sg["company_id"], []).append(dict(sg))
+
+        # Preload outreach & company cooldown
+        cursor.execute("SELECT company_id, status, contact_email, drafted_at, sent_at FROM outreach ORDER BY updated_at DESC")
+        outreach_by_cid: Dict[int, Dict[str, Any]] = {}
+        outreach_by_email: Dict[str, Dict[str, Any]] = {}
+        for o in cursor.fetchall():
+            od = dict(o)
+            if od["company_id"] and od["company_id"] not in outreach_by_cid:
+                outreach_by_cid[od["company_id"]] = od
+            if od["contact_email"]:
+                em = od["contact_email"].strip().lower()
+                if em not in outreach_by_email:
+                    outreach_by_email[em] = od
+
+        cursor.execute("SELECT company_id, cooldown_until FROM company_ledger")
+        cooldown_by_cid = {r["company_id"]: r["cooldown_until"] for r in cursor.fetchall()}
+
+        enriched = []
+        for c in raw_companies:
+            cid = c["id"]
+            cname_low = (c["name"] or "").strip().lower()
+            if search and search.lower() not in cname_low and search.lower() not in (c.get("city") or "").lower():
+                continue
+
+            try:
+                c["field_tags"] = json.loads(c.get("field_tags") or "[]")
+            except Exception:
+                c["field_tags"] = []
+
+            # Match jobs
+            matched_jobs = list({j["id"]: j for j in (jobs_by_cid.get(cid, []) + jobs_by_name.get(cname_low, []))}.values())
+            c["open_jobs_count"] = len(matched_jobs)
+            c["sample_roles"] = [j["title"] for j in matched_jobs[:3]]
+
+            # Collect HR emails from contacts + jobs.recruiter_email
+            seen_emails = set()
+            hr_contacts = []
+            for ct in contacts_by_cid.get(cid, []):
+                em = (ct.get("email") or "").strip().lower()
+                if em and em not in seen_emails:
+                    seen_emails.add(em)
+                    hr_contacts.append(ct)
+            for j in matched_jobs:
+                em = (j.get("recruiter_email") or "").strip().lower()
+                if em and em not in seen_emails:
+                    seen_emails.add(em)
+                    hr_contacts.append({"email": em, "name": "Hiring Team", "role": "Recruiter", "domain_mx_valid": 1})
+            c["contacts"] = hr_contacts
+            c["primary_email"] = hr_contacts[0]["email"] if hr_contacts else None
+
+            # Signals & hiring status
+            sigs = signals_by_cid.get(cid, [])
+            sig_types = list(dict.fromkeys(s["signal_type"] for s in sigs))
+            c["signal_types"] = sig_types
+            c["is_hiring"] = (
+                c["open_jobs_count"] > 0
+                or c.get("tier") in ("A", "B", "C")
+                or "open_role" in sig_types
+            )
+
+            # Outreach status
+            o_rec = outreach_by_cid.get(cid)
+            if not o_rec and c["primary_email"]:
+                o_rec = outreach_by_email.get(c["primary_email"])
+            if o_rec:
+                c["outreach_status"] = o_rec["status"]
+            elif cid in cooldown_by_cid and cooldown_by_cid[cid]:
+                c["outreach_status"] = "cooldown"
+            else:
+                c["outreach_status"] = "ready"
+
+            # Apply filter_mode
+            if filter_mode == "hiring_email":
+                if not (c["is_hiring"] and c["primary_email"]):
+                    continue
+            elif filter_mode == "hiring_all":
+                if not c["is_hiring"]:
+                    continue
+
+            enriched.append(c)
+
+        # Sort: companies with open jobs + HR email + higher score first
+        enriched.sort(
+            key=lambda x: (
+                1 if x["primary_email"] else 0,
+                1 if x["open_jobs_count"] > 0 else 0,
+                x["open_jobs_count"],
+                float(x.get("company_score") or 0.0)
+            ),
+            reverse=True
+        )
+        return enriched
 
 
 # --- Answers CRUD ---

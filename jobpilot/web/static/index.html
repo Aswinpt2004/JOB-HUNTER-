@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>JobPilot</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%231F4E79'/><path d='M9 17l5 5 9-11' stroke='white' stroke-width='3.2' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo">JP</div>
+      <div><div class="brand-name">JobPilot</div><div class="brand-sub">openings + cold emails → Gmail</div></div>
+    </div>
+    <nav>
+      <a href="#/" data-view="home"><span class="ico">◎</span>Dashboard</a>
+      <a href="#/jobs" data-view="jobs"><span class="ico">☰</span>Openings</a>
+      <a href="#/companies" data-view="companies"><span class="ico">🏢</span>Companies (cold)</a>
+      <a href="#/drafts" data-view="drafts"><span class="ico">✉</span>Drafts</a>
+      <a href="#/add" data-view="add"><span class="ico">＋</span>Add a job</a>
+      <a href="#/settings" data-view="settings"><span class="ico">⚙</span>Settings</a>
+    </nav>
+    <div class="side-foot">
+      <div id="task-pill" class="task-pill idle"><span class="dot"></span><span id="task-text">Idle</span></div>
+      <a class="gmail-link" href="https://mail.google.com/mail/u/0/#drafts" target="_blank" rel="noopener">Open Gmail Drafts ↗</a>
+    </div>
+  </aside>
+  <main id="app"></main>
+  <div id="toast" class="toast"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

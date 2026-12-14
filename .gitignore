@@ -1,24 +1,19 @@
-# Environment variables & secrets
+# secrets
 .env
 
-# Virtual environment
+# environments
 venv/
 .venv/
 env/
 
-# Python bytecode & cache
+# python
 __pycache__/
 *.py[cod]
-*$py.class
 .pytest_cache/
 
-# SQLite Database & Local storage
+# local data and generated files
 data/*.db
-data/jobpilot.db
+data/*.sqlite3
+data/*.sqlite3-*
 output/
-logs/*.log
-
-# Operating system files
-Thumbs.db
-.DS_Store
-
+logs/

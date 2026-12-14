@@ -1,26 +1,46 @@
 {% extends "base.html" %}
 
-{% block title %}Companies — JobPilot v2{% endblock %}
-{% block page_title %}Target Companies Directory{% endblock %}
+{% block title %}Hiring Companies & Cold Mail — JobPilot v2{% endblock %}
+{% block page_title %}Hiring Companies & Cold Outreach{% endblock %}
 
 {% block content %}
+<!-- Simple Filter Tabs & Search -->
+<div class="card" style="margin-bottom: 1.5rem;">
+  <form method="GET" action="/companies" style="display:flex; flex-wrap:wrap; gap:0.75rem; align-items:center;">
+    <div style="display:flex; gap:0.5rem;">
+      <a href="/companies?filter=hiring_email{% if search %}&search={{ search }}{% endif %}" class="btn btn-sm {% if filter_mode == 'hiring_email' %}btn-primary{% else %}btn-secondary{% endif %}">
+        Hiring + HR Email (Cold Mail Ready)
+      </a>
+      <a href="/companies?filter=hiring_all{% if search %}&search={{ search }}{% endif %}" class="btn btn-sm {% if filter_mode == 'hiring_all' %}btn-primary{% else %}btn-secondary{% endif %}">
+        All Hiring Companies
+      </a>
+      <a href="/companies?filter=all{% if search %}&search={{ search }}{% endif %}" class="btn btn-sm {% if filter_mode == 'all' %}btn-primary{% else %}btn-secondary{% endif %}">
+        All Directory
+      </a>
+    </div>
+
+    <input type="hidden" name="filter" value="{{ filter_mode }}">
+    <input type="text" name="search" class="input-text" placeholder="Search company or city..." value="{{ search }}" style="flex:1; min-width:200px;">
+    <button type="submit" class="btn btn-primary btn-sm">Search</button>
+  </form>
+</div>
+
 <div class="card">
   <div class="card-title">
-    <span>Verified Target Companies ({{ companies|length }})</span>
-    <span class="badge badge-emerald">Real Companies & Public HR Contacts</span>
+    <span>Companies ({{ companies|length }})</span>
+    <span class="badge badge-emerald">1-Click Cold Mail to Gmail Drafts</span>
   </div>
 
+  {% if companies %}
   <div class="table-container">
     <table>
       <thead>
         <tr>
-          <th>Company Name</th>
-          <th>Location</th>
-          <th>Size Status</th>
-          <th>Focus Fields</th>
-          <th>Tier</th>
-          <th>HR Email (MX Status)</th>
-          <th>Links</th>
+          <th>Company & City</th>
+          <th>Why Hiring</th>
+          <th>HR / Recruiter Email</th>
+          <th>Cold Mail Status</th>
+          <th>Action</th>
         </tr>
       </thead>
       <tbody>
@@ -28,50 +48,66 @@
         <tr>
           <td>
             <div style="font-weight:700; color:#fff;">{{ c.name }}</div>
-            <div style="font-size:0.75rem; color:var(--text-secondary);">{{ c.domain or '' }}</div>
-          </td>
-          <td><span class="badge badge-gray">{{ c.city or 'India' }}</span></td>
-          <td>
-            {% if c.size_status == 'confirmed_20plus' %}
-            <span class="badge badge-emerald">20+ Confirmed</span>
-            {% elif c.size_status == 'likely_20plus' %}
-            <span class="badge badge-blue">Likely 20+</span>
-            {% else %}
-            <span class="badge badge-gray">{{ c.size_status or 'Unknown' }}</span>
-            {% endif %}
-          </td>
-          <td>
-            <div style="display:flex; flex-wrap:wrap; gap:0.25rem;">
-              {% for tag in c.field_tags %}
-              <span class="badge badge-purple" style="font-size:0.65rem;">{{ tag }}</span>
-              {% endfor %}
+            <div style="display:flex; gap:0.4rem; align-items:center; margin-top:0.2rem;">
+              <span class="badge badge-gray" style="font-size:0.7rem;">{{ c.city or 'India' }}</span>
+              {% if c.tier in ['A', 'B', 'C'] %}
+              <span class="badge {% if c.tier == 'A' %}badge-emerald{% elif c.tier == 'B' %}badge-blue{% else %}badge-gray{% endif %}" style="font-size:0.65rem;">Tier {{ c.tier }}</span>
+              {% endif %}
             </div>
           </td>
           <td>
-            <span class="badge {% if c.tier == 'A' %}badge-emerald{% elif c.tier == 'B' %}badge-blue{% else %}badge-gray{% endif %}">
-              Tier {{ c.tier }}
-            </span>
+            {% if c.open_jobs_count > 0 %}
+            <div style="font-weight:600; color:#34d399; font-size:0.85rem;">{{ c.open_jobs_count }} active job(s)</div>
+            <div style="font-size:0.75rem; color:var(--text-secondary);">{{ c.sample_roles|join(', ') }}</div>
+            {% elif c.signal_types %}
+            <div style="display:flex; flex-wrap:wrap; gap:0.25rem;">
+              {% for sig in c.signal_types %}
+              <span class="badge badge-purple" style="font-size:0.65rem;">{{ sig }}</span>
+              {% endfor %}
+            </div>
+            {% else %}
+            <span style="font-size:0.8rem; color:var(--text-muted);">Directory</span>
+            {% endif %}
           </td>
           <td>
             {% if c.contacts %}
             <div style="display:flex; flex-direction:column; gap:0.25rem;">
-              {% for ct in c.contacts %}
-              <div style="font-size:0.8rem; font-family:monospace; color:#60a5fa; display:flex; align-items:center; gap:0.35rem;">
-                <span>{{ ct.email }}</span>
-                {% if ct.domain_mx_valid %}
-                <span style="color:#34d399; font-weight:700;" title="MX Valid">✓</span>
-                {% endif %}
+              {% for ct in c.contacts[:2] %}
+              <div style="font-size:0.8rem; font-family:monospace; color:#60a5fa;">
+                {{ ct.email }}
+                {% if ct.domain_mx_valid %}<span style="color:#34d399;" title="MX Valid">✓</span>{% endif %}
               </div>
               {% endfor %}
             </div>
             {% else %}
-            <span style="font-size:0.8rem; color:var(--text-muted);">None recorded</span>
+            <span style="font-size:0.8rem; color:var(--text-muted);">No HR email</span>
             {% endif %}
           </td>
           <td>
-            <div style="display:flex; gap:0.35rem;">
-              {% if c.website %}<a href="{{ c.website }}" target="_blank" class="btn btn-secondary btn-sm" title="Website">Web ↗</a>{% endif %}
-              {% if c.careers_url %}<a href="{{ c.careers_url }}" target="_blank" class="btn btn-secondary btn-sm" title="Careers Page">Jobs ↗</a>{% endif %}
+            {% if c.outreach_status == 'drafted_gmail' %}
+            <span class="badge badge-purple">Drafted in Gmail</span>
+            {% elif c.outreach_status in ['sent', 'sent_detected'] %}
+            <span class="badge badge-emerald">Sent</span>
+            {% elif c.outreach_status == 'replied' %}
+            <span class="badge badge-emerald">Replied</span>
+            {% elif c.outreach_status == 'cooldown' %}
+            <span class="badge badge-amber">30d Cooldown</span>
+            {% else %}
+            <span class="badge badge-gray">Ready</span>
+            {% endif %}
+          </td>
+          <td>
+            <div style="display:flex; gap:0.35rem; align-items:center;">
+              {% if c.primary_email and c.outreach_status == 'ready' %}
+              <form method="POST" action="/api/companies/{{ c.id }}/draft-cold-mail" style="margin:0;">
+                <input type="hidden" name="recipient_email" value="{{ c.primary_email }}">
+                <button type="submit" class="btn btn-primary btn-sm" onclick="return confirm('Tailor your 2-page PDF + cold email for {{ c.name }} and save to Gmail Drafts?');">
+                  Draft Cold Mail
+                </button>
+              </form>
+              {% endif %}
+              {% if c.careers_url %}<a href="{{ c.careers_url }}" target="_blank" class="btn btn-secondary btn-sm">Careers ↗</a>{% endif %}
+              {% if c.website %}<a href="{{ c.website }}" target="_blank" class="btn btn-secondary btn-sm">Web ↗</a>{% endif %}
             </div>
           </td>
         </tr>
@@ -79,6 +115,10 @@
       </tbody>
     </table>
   </div>
+  {% else %}
+  <div style="text-align:center; padding:2.5rem; color:var(--text-muted);">
+    No companies match this filter. Try switching to "All Hiring Companies" or clearing your search.
+  </div>
+  {% endif %}
 </div>
 {% endblock %}
-

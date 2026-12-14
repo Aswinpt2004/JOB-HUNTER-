@@ -1,73 +1,93 @@
-# ✈️ JobPilot v2: Multi-Source Job Search & Application Assistant
+# JobPilot v3
 
-JobPilot v2 is a local-first, privacy-preserving job search and application assistant engineered for **Aswin P T** (Fresher AI/ML Engineer, 0–1 yr exp; target locations: Bangalore, Thiruvananthapuram, Kochi, Kozhikode, and Remote India).
+Two ways of reaching companies, both ending in your **Gmail Drafts** with a tailored **2-page resume
+(named after the company)**:
 
-It expands from direct HR cold emails into a **multi-source discovery + multi-route application engine**:
-1. **Multi-Source Discovery**: Structured Aggregator APIs (Adzuna, Jooble, Careerjet, JSearch), Direct ATS Feeds (Greenhouse, Lever, Ashby, Workable, SmartRecruiters), Kerala IT Parks (Technopark TVM, Infopark Kochi), and Remote Boards (Remotive, Arbeitnow).
-2. **Three Permitted Apply Routes**:
-   - ✉️ **Cold HR Outreach (`email`)**: Gmail SMTP SSL:465 with tailored 2-page PDF, DNS MX verification, 09:00–18:00 IST sending window, 15/day cap, and 30-day company cooldown.
-   - 🤖 **Visible ATS Assist (`ats_assist`)**: Playwright visible Chromium browser pre-fills profile fields from `data/answers.json` and attaches resume, pausing for human review (never auto-submits).
-   - 📦 **Assisted Apply Packet (`packet`)**: Prepared application packet for LinkedIn, Naukri, and Indeed (zero bot clicks to protect candidate accounts).
-3. **Exact 2-Page Resume Fit Engine**: 6 canonical lenses, zero-fabrication verifier against `master_resume.json`, and dynamic vertical page-fill tuning (93%–100% target fill).
-4. **Modern Local UI**: FastAPI + Jinja2 + HTMX + Alpine.js + prebuilt local Tailwind CSS (running on `http://127.0.0.1:8000` with zero runtime CDN). Includes in-process APScheduler and real-time SSE stream.
+1. **Openings**: finds fresher AI/ML job openings, gets the HR email, writes an application email.
+2. **Cold emails**: finds AI/ML companies (Technopark + Infopark directories, ~1000 companies), checks each
+   company's website for real AI/ML work and an HR email, and writes a short cold email asking about current
+   or upcoming fresher roles, mentioning what that company actually does (from its own website).
 
----
+Nothing is ever sent automatically: you open Gmail, read the draft and press Send.
 
-## 🚀 Quickstart
-
-### 1. Requirements
-- Python 3.11+
-- Google Gemini API key
-- Gmail address with 16-character App Password
-
-### 2. Run the Application
-On Windows, simply double-click `run.bat` or run:
-```powershell
-.\venv\Scripts\python.exe -m jobpilot run
 ```
-On Linux/macOS:
-```bash
-./run.sh
-```
-Open **`http://127.0.0.1:8000`** in your browser.
-
----
-
-## 🛠️ CLI Commands
-
-```powershell
-# Start web server and scheduler
-python -m jobpilot run
-
-# Run multi-source job discovery
-python -m jobpilot discover
-
-# Process and send approved queue within IST window
-python -m jobpilot send-approved
-
-# System health and pipeline diagnostics
-python -m jobpilot diagnose
+Technopark · Infopark · Greenhouse · Lever · Remotive · "Add a job"
+      │
+      ▼  screening.py   role fits? not senior? ≤ 2 yrs asked? target city? fit score ≥ 65
+      ▼  contacts.py    HR email from the listing → job text → company website (MX-checked)
+      ▼  resume/        Gemini picks + orders your real bullets → verifier → exact 2 full pages
+      ▼  emailer.py     90–140 words, humble tone, one real project, opt-out line
+      ▼  gmail.py       IMAP → [Gmail]/Drafts, attachment "<Company>.pdf"
 ```
 
----
+## Start
 
-## 🔒 Production Safeguards
+Double-click `run.bat`, or:
 
-- **Human Approval**: Every application requires explicit candidate approval before dispatch.
-- **Daily Cap**: Max 15 cold emails per calendar day.
-- **IST Window**: Dispatches only between 09:00 and 18:00 IST (Asia/Kolkata).
-- **Pacing Delay**: Randomized 60 to 180 seconds between dispatches.
-- **Company Cooldown**: 30-day blackout period per company.
-- **Single Follow-Up**: Exactly one polite follow-up after 6 days.
-- **Safe LinkedIn/Naukri/Indeed Policy**: Zero headless bot automation; prepares 1-click copy packets instead.
-- **Zero-Fabrication Verifier**: Rejects and sanitizes any technical claim ungrounded in `master_resume.json`.
-
----
-
-## 🧪 Automated Tests
-
-The test suite contains 137 unit and integration tests covering the pipeline, sources, deduplication, fit engine, verifier, tone critic, and FastAPI endpoints:
 ```powershell
-.\venv\Scripts\python.exe -m pytest dev/tests -q
-# Result: 137 passed in 15s
+.\venv\Scripts\python.exe -m jobpilot          # dashboard at http://127.0.0.1:8000
+```
+
+In the dashboard press **Run now**. Then open Gmail → Drafts.
+
+Command line:
+
+```powershell
+python -m jobpilot run --limit 10     # whole pipeline, up to 10 Gmail drafts
+python -m jobpilot run --no-gmail     # tailor everything, push nothing (review in the dashboard first)
+python -m jobpilot run --cold-only    # only cold emails to AI companies
+python -m jobpilot run --no-cold      # only openings
+python -m jobpilot companies --check 150   # refresh the company directory, check 150 websites
+python -m jobpilot discover           # only find openings + emails
+python -m jobpilot prepare 42         # tailor resume + email for job 42
+python -m jobpilot draft 42           # ...and save it to Gmail Drafts
+python -m jobpilot check              # test Gemini + Gmail credentials
+python -m pytest tests -q
+```
+
+## Your rules (all in `config.yaml`)
+
+| Rule | Where |
+|---|---|
+| Target roles (CV, GenAI/LLM, ML, data science, research, Python backend) | `target_roles` |
+| Reject senior/lead/manager, II/III grades, sales, QA, DevOps, PHP, trainers… | `reject_title_patterns` |
+| Max years of experience asked | `candidate.max_experience_years` (2) |
+| Cities: TVM, Kochi, Bangalore, Hyderabad, Remote India | `locations` |
+| Minimum fit score | `matching.min_score` (65) |
+| Only jobs with a real HR email get a draft | always |
+| One application per company; 30-day company cooldown; no repeat to the same address | `drafting.company_cooldown_days` |
+| Max Gmail drafts per day (openings + cold) | `drafting.daily_draft_cap` (30) |
+| Resume file name | `drafting.resume_filename` (`{company}`) |
+| Email: 90–140 words, banned phrases, mandatory opt-out line | `email_rules` |
+| Resume: exactly 2 pages, each ≥ 97 % filled | `resume.pages`, `resume.min_fill` |
+| Cold emails per day, minimum AI score of the company website, never re-email a company within 180 days | `cold_outreach` |
+| A company gets either an opening application or a cold email, never both | always |
+
+**No fabrication.** Everything on the resume comes from `data/master_resume.json`. Gemini may only
+choose, order and lightly reword. A reworded bullet that adds a number or a technology not in the original
+bullet is thrown away, and so is any skill that is not in your master resume. Without Gemini (no key or
+quota used up) a keyword-based ordering and a template email are used, so the pipeline never stops.
+
+**Exactly two full pages.** `resume/render.py` lays the resume out with ReportLab in the style of
+`Aswin_P_T_Reference.pdf` (Times, blue headings with rules). It tries several font sizes and line
+spacings and drops the least relevant optional bullets until the content fits exactly 2 pages, then
+spreads any leftover space across the gaps so both pages end on the bottom margin. PyMuPDF re-measures the
+finished PDF, and the fill is shown in the dashboard.
+
+To update your resume, edit `data/master_resume.json` (add bullets with a new `id`).
+
+## Files
+
+```
+jobpilot/
+  config.py  db.py  llm.py  http.py
+  sources/     technopark, infopark, greenhouse, lever, remotive
+  screening.py contacts.py emailer.py gmail.py pipeline.py
+  companies.py company directory, website check, cold-email queue
+  resume/      tailor.py (LLM + verifier), render.py (2-page engine)
+  web/         server.py (FastAPI) + static/ (dashboard, no CDN)
+tests/         pytest
+legacy/        the old v1/v2 code, kept for reference
+data/          master_resume.json, answers.json, jobpilot.sqlite3
+output/resumes/job_<id>/<Company>.pdf
 ```

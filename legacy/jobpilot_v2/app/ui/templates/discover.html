@@ -11,11 +11,16 @@
 
     <select name="location" class="input-text">
       <option value="">All Locations</option>
+      <option value="Thiruvananthapuram" {% if filters.location == 'Thiruvananthapuram' %}selected{% endif %}>Thiruvananthapuram (Technopark)</option>
+      <option value="Kochi" {% if filters.location == 'Kochi' %}selected{% endif %}>Kochi (Infopark)</option>
       <option value="Bangalore" {% if filters.location == 'Bangalore' %}selected{% endif %}>Bangalore</option>
-      <option value="Kochi" {% if filters.location == 'Kochi' %}selected{% endif %}>Kochi</option>
-      <option value="Thiruvananthapuram" {% if filters.location == 'Thiruvananthapuram' %}selected{% endif %}>Thiruvananthapuram</option>
-      <option value="Kozhikode" {% if filters.location == 'Kozhikode' %}selected{% endif %}>Kozhikode</option>
-      <option value="Remote India" {% if filters.location == 'Remote India' %}selected{% endif %}>Remote India</option>
+      <option value="Hyderabad" {% if filters.location == 'Hyderabad' %}selected{% endif %}>Hyderabad</option>
+      <option value="Remote" {% if filters.location == 'Remote' %}selected{% endif %}>Remote</option>
+    </select>
+
+    <select name="show_all" class="input-text">
+      <option value="" {% if filters.show_all != '1' %}selected{% endif %}>Target Fit Only (AI/CV/ML/Junior)</option>
+      <option value="1" {% if filters.show_all == '1' %}selected{% endif %}>Show All Raw Jobs</option>
     </select>
 
     <select name="apply_kind" class="input-text">
@@ -26,9 +31,12 @@
       <option value="ats_ashby" {% if filters.apply_kind == 'ats_ashby' %}selected{% endif %}>Ashby</option>
       <option value="ats_workable" {% if filters.apply_kind == 'ats_workable' %}selected{% endif %}>Workable</option>
       <option value="ats_smartrecruiters" {% if filters.apply_kind == 'ats_smartrecruiters' %}selected{% endif %}>SmartRecruiters</option>
-      <option value="linkedin" {% if filters.apply_kind == 'linkedin' %}selected{% endif %}>LinkedIn</option>
-      <option value="naukri" {% if filters.apply_kind == 'naukri' %}selected{% endif %}>Naukri</option>
-      <option value="indeed" {% if filters.apply_kind == 'indeed' %}selected{% endif %}>Indeed</option>
+    </select>
+
+    <select name="has_email" class="input-text">
+      <option value="">Email: Any</option>
+      <option value="yes" {% if filters.has_email == 'yes' %}selected{% endif %}>Has HR Email (Cold Mail)</option>
+      <option value="no" {% if filters.has_email == 'no' %}selected{% endif %}>Portal / ATS Only</option>
     </select>
 
     <button type="submit" class="btn btn-primary">Filter</button>
@@ -77,27 +85,37 @@
             <span class="badge badge-purple" style="font-size:0.7rem;">{{ j.source }}</span>
           </td>
           <td>
-            {% if j.apply_kind == 'email' %}
+            {% if j.apply_kind == 'email' or j.recruiter_email %}
             <span class="badge badge-blue">Cold Email</span>
-            {% elif j.apply_kind.startswith('ats_') %}
+            {% elif (j.apply_kind and j.apply_kind.startswith('ats_')) or j.source in ['greenhouse', 'lever'] %}
             <span class="badge badge-purple">ATS Assist</span>
             {% else %}
-            <span class="badge badge-emerald">Apply Packet</span>
+            <span class="badge badge-emerald">Apply Portal</span>
             {% endif %}
             {% if j.easy_apply %}
             <span class="badge badge-amber" style="font-size:0.65rem;">Easy Apply</span>
             {% endif %}
           </td>
           <td>
-            <span style="font-weight:700; color:{% if j.match_score and j.match_score >= 80 %}#34d399{% elif j.match_score and j.match_score >= 65 %}#60a5fa{% else %}#94a3b8{% endif %};">
-              {{ j.match_score|default('-') }}%
+            {% if j.match_score %}
+            <span style="font-weight:700; color:{% if j.match_score >= 80 %}#34d399{% elif j.match_score >= 65 %}#60a5fa{% else %}#94a3b8{% endif %};">
+              {{ j.match_score|round(0) }}%
             </span>
+            {% elif j.computed_tier %}
+            <span class="badge {% if j.computed_tier == 'Tier A' %}badge-emerald{% elif j.computed_tier == 'Tier B' %}badge-blue{% else %}badge-gray{% endif %}" style="font-size:0.7rem;">
+              {{ j.computed_tier }}
+            </span>
+            {% else %}
+            <span style="color:#94a3b8;">-</span>
+            {% endif %}
           </td>
           <td>
-            {% if j.app_status == 'emailed' or j.app_status == 'applied' %}
+            {% if j.app_status in ['emailed', 'applied', 'sent', 'sent_detected'] %}
             <span class="badge badge-emerald">{{ j.app_status }}</span>
             {% elif j.app_status == 'approved' %}
             <span class="badge badge-amber">Approved</span>
+            {% elif j.app_status == 'drafted_gmail' %}
+            <span class="badge badge-purple">In Gmail Drafts</span>
             {% elif j.app_status == 'drafted' %}
             <span class="badge badge-blue">Drafted</span>
             {% else %}
@@ -118,13 +136,14 @@
 
   <!-- Pagination -->
   {% if total_pages > 1 %}
+  {% set qs = "&search=" ~ (filters.search or '') ~ "&location=" ~ (filters.location or '') ~ "&apply_kind=" ~ (filters.apply_kind or '') ~ "&has_email=" ~ (filters.has_email or '') ~ "&status=" ~ (filters.status or '') ~ "&show_all=" ~ (filters.show_all or '') %}
   <div style="display:flex; justify-content:center; gap:0.5rem; margin-top:1.5rem;">
     {% if page > 1 %}
-    <a href="/discover?page={{ page - 1 }}" class="btn btn-secondary btn-sm">Previous</a>
+    <a href="/discover?page={{ page - 1 }}{{ qs }}" class="btn btn-secondary btn-sm">Previous</a>
     {% endif %}
     <span style="padding:0.35rem 0.75rem; color:var(--text-secondary); font-size:0.875rem;">Page {{ page }} of {{ total_pages }}</span>
     {% if page < total_pages %}
-    <a href="/discover?page={{ page + 1 }}" class="btn btn-secondary btn-sm">Next</a>
+    <a href="/discover?page={{ page + 1 }}{{ qs }}" class="btn btn-secondary btn-sm">Next</a>
     {% endif %}
   </div>
   {% endif %}

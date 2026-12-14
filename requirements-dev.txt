@@ -1,4 +1,2 @@
-# Development & testing dependencies
 -r requirements.txt
-pytest>=8.0.0
-pytest-mock>=3.14.0
+pytest>=8.0

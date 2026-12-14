@@ -327,3 +327,121 @@ def draft_single_gmail_endpoint(
     return RedirectResponse(url=f"/workbench/{row['job_id']}?drafted_gmail=1", status_code=303)
 
 
+@api_router.post("/reconcile-gmail")
+def reconcile_gmail_endpoint(request: Request):
+    from jobpilot.apply.reconcile import reconcile_gmail_outreach
+    reconcile_gmail_outreach()
+    referer = request.headers.get("referer") or "/outbox"
+    sep = "&" if "?" in referer else "?"
+    return RedirectResponse(url=f"{referer}{sep}reconciled=1", status_code=303)
+
+
+@api_router.post("/companies/{company_id}/draft-cold-mail")
+def draft_company_cold_mail_endpoint(
+    company_id: int,
+    recipient_email: str = Form(...)
+):
+    from jobpilot.core.db import (
+        is_email_blocklisted, is_recipient_in_cooldown, is_company_in_cooldown_ledger,
+        create_or_get_outreach, update_outreach_status
+    )
+    from jobpilot.core.models import Job
+    from jobpilot.pipeline.dedupe import compute_idempotency_key, normalize_email_address
+    from jobpilot.apply.gmail_drafts import save_draft_to_gmail
+
+    clean_email = normalize_email_address(recipient_email)
+    if not clean_email or "@" not in clean_email:
+        raise HTTPException(status_code=400, detail="Invalid recipient email")
+    if is_email_blocklisted(clean_email):
+        raise HTTPException(status_code=400, detail="Recipient is blocklisted")
+    if is_recipient_in_cooldown(clean_email):
+        raise HTTPException(status_code=400, detail="Recipient is in 30-day cooldown")
+    if is_company_in_cooldown_ledger(company_id):
+        raise HTTPException(status_code=400, detail="Company is in 30-day cooldown")
+
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("SELECT * FROM companies WHERE id = ?", (company_id,))
+        comp_row = cursor.fetchone()
+        if not comp_row:
+            raise HTTPException(status_code=404, detail="Company not found")
+        comp = dict(comp_row)
+
+        # Check if company has an active real job we can reference
+        cursor.execute("""
+            SELECT * FROM jobs
+            WHERE (company_id = ? OR LOWER(company) = LOWER(?))
+              AND is_active = 1
+              AND (source IS NULL OR source != 'company_profile')
+            LIMIT 1
+        """, (company_id, comp["name"]))
+        open_job = cursor.fetchone()
+
+    if open_job:
+        job_dict = dict(open_job)
+        job_obj = Job(**job_dict)
+        mode = "job_application"
+        canon_key = job_dict.get("canonical_key") or f"job_{job_obj.id}"
+    else:
+        tags = comp.get("field_tags") or "AI/ML, Python, Computer Vision, LLM Applications"
+        job_obj = Job(
+            id=f"speculative_{company_id}",
+            company=comp["name"],
+            title="AI/ML & Python Software Engineer (Fresher / Entry-Level)",
+            location=comp.get("city") or "India",
+            url=comp.get("careers_url") or comp.get("website") or "",
+            description=f"Speculative cold outreach to {comp['name']} ({tags}) in {comp.get('city') or 'India'}.",
+            source="company_outreach",
+            recruiter_email=clean_email,
+            apply_kind="email"
+        )
+        mode = "speculative"
+        canon_key = "speculative"
+
+    idem_key = compute_idempotency_key(clean_email, company_id, canon_key, "v2.0")
+    outreach_id, already_handled = create_or_get_outreach(
+        contact_email=clean_email,
+        company_id=company_id,
+        job_id=open_job["id"] if open_job else None,
+        mode=mode,
+        idempotency_key=idem_key,
+        score=float(comp.get("company_score") or 75.0),
+        score_basis="company_signal"
+    )
+    if already_handled:
+        return RedirectResponse(url="/companies?already_drafted=1", status_code=303)
+
+    update_outreach_status(outreach_id, to_status="drafting")
+
+    tailored = tailor_resume_for_job(job_obj)
+    pdf_path, _ = generate_tailored_pdf(tailored, job_obj.id, job_obj.company)
+    email_sub, email_bod, _ = generate_tailored_email(job_obj, tailored)
+
+    res = save_draft_to_gmail(
+        recipient_email=clean_email,
+        subject=email_sub,
+        body=email_bod,
+        pdf_attachment_path=Path(pdf_path) if pdf_path else None,
+        idempotency_key=idem_key,
+        job_id=job_obj.id
+    )
+    if not res["success"]:
+        raise HTTPException(status_code=400, detail=res.get("error", "Failed to save draft to Gmail"))
+
+    update_outreach_status(
+        outreach_id,
+        to_status="drafted_gmail",
+        gmail_message_id=res.get("message_id"),
+        note=f"Company cold mail saved to Gmail Drafts for {clean_email}"
+    )
+
+    with get_connection() as conn:
+        conn.execute(
+            "UPDATE outreach SET resume_path = ?, email_subject = ?, email_body = ? WHERE id = ?",
+            (pdf_path, email_sub, email_bod, outreach_id)
+        )
+        conn.commit()
+
+    return RedirectResponse(url="/companies?drafted=1", status_code=303)
+
+
